@@ -124,6 +124,7 @@ export class XYContainer<Datum> extends ContainerCore {
     if (config.crosshair && config.crosshair.datamodel.data !== data) config.crosshair.setData(data)
     if (config.xAxis && config.xAxis.datamodel.data !== data) config.xAxis.setData(data)
     if (config.yAxis && config.yAxis.datamodel.data !== data) config.yAxis.setData(data)
+    if (config.yAxisSecondary && config.yAxisSecondary.datamodel.data !== data) config.yAxisSecondary.setData(data)
 
     // Hide tooltip and crosshair if the data has changed
     // Important: We still want to do `setData` for the components above even if the data hasn't changed
@@ -158,6 +159,7 @@ export class XYContainer<Datum> extends ContainerCore {
     // Set up the axes
     if (containerConfig.xAxis) this.config.xAxis.config.type = AxisType.X
     if (containerConfig.yAxis) this.config.yAxis.config.type = AxisType.Y
+    if (containerConfig.yAxisSecondary) this.config.yAxisSecondary.config.type = AxisType.Y
 
     // Set up the tooltip
     const tooltip = this.config.tooltip
@@ -182,6 +184,7 @@ export class XYContainer<Datum> extends ContainerCore {
       this._svgDefsExternal.node(),
       containerConfig.xAxis?.element,
       containerConfig.yAxis?.element,
+      containerConfig.yAxisSecondary?.element,
       ...this.components.map(c => c.element),
       crosshair?.element,
       containerConfig.annotations?.element,
@@ -221,7 +224,7 @@ export class XYContainer<Datum> extends ContainerCore {
 
     // Set the scales and update their domains once per render cycle
     // (the domains depend only on the data and the configuration, not on the sizing steps below)
-    const scaledComponents = clean([...this.components, config.xAxis, config.yAxis, config.crosshair])
+    const scaledComponents = clean([...this.components, config.xAxis, config.yAxis, config.yAxisSecondary, config.crosshair])
     this._setScales(...scaledComponents)
     this._updateScalesDomain(...scaledComponents)
 
@@ -231,7 +234,7 @@ export class XYContainer<Datum> extends ContainerCore {
     }
 
     // Pass size, margin, and the color function to the components
-    const components = clean([...this.components, config.xAxis, config.yAxis, config.crosshair, config.annotations])
+    const components = clean([...this.components, config.xAxis, config.yAxis, config.yAxisSecondary, config.crosshair, config.annotations])
     this._propagateSizeAndStyleToComponents(components, this._getMargin())
 
     // Update the scale ranges to the final size and margin
@@ -247,12 +250,12 @@ export class XYContainer<Datum> extends ContainerCore {
 
     // Only use explicitly reserved margin on sides without an axis.
     const xAxisPosition = config.xAxis?.getPosition()
-    const yAxisPosition = config.yAxis?.getPosition()
+    const yAxisPositions = clean([config.yAxis, config.yAxisSecondary]).map(axis => axis.getPosition())
     const plotLabelMargin: Spacing = {
       top: xAxisPosition === Position.Top ? 0 : Math.max(0, config.margin?.top ?? 0),
       bottom: xAxisPosition === Position.Bottom ? 0 : Math.max(0, config.margin?.bottom ?? 0),
-      left: yAxisPosition === Position.Left ? 0 : Math.max(0, config.margin?.left ?? 0),
-      right: yAxisPosition === Position.Right ? 0 : Math.max(0, config.margin?.right ?? 0),
+      left: yAxisPositions.includes(Position.Left) ? 0 : Math.max(0, config.margin?.left ?? 0),
+      right: yAxisPositions.includes(Position.Right) ? 0 : Math.max(0, config.margin?.right ?? 0),
     }
 
     // Render components
@@ -316,13 +319,52 @@ export class XYContainer<Datum> extends ContainerCore {
     config.onRenderComplete?.(this.svg.node(), margin, this._componentsBleed, this.containerWidth, this.containerHeight, this.width, this.height)
   }
 
+  private _isSecondaryY<T extends XYComponentCore<Datum>> (c: T): boolean {
+    return Boolean(c.config.useSecondaryYScale) || (this.config.yAxisSecondary !== undefined && c === (this.config.yAxisSecondary as unknown as T))
+  }
+
   private _setScales<T extends XYComponentCore<Datum>> (...components: T[]): void {
     const { config } = this
     if (!components) return
 
     // Set the X and Y scales
     if (config.xScale) components.forEach(c => c.setScale(ScaleDimension.X, config.xScale))
-    if (config.yScale) components.forEach(c => c.setScale(ScaleDimension.Y, config.yScale))
+    if (config.yScale) components.forEach(c => { if (!this._isSecondaryY(c)) c.setScale(ScaleDimension.Y, config.yScale) })
+    if (config.yScaleSecondary) components.forEach(c => { if (this._isSecondaryY(c)) c.setScale(ScaleDimension.Y, config.yScaleSecondary) })
+  }
+
+  private _applyScaleDomain<T extends XYComponentCore<Datum>> (
+    dimension: ScaleDimension,
+    domainComponents: T[],
+    targetComponents: T[],
+    configuredDomain: [number | undefined, number | undefined] | undefined,
+    minConstraint: [number | undefined, number | undefined] | undefined,
+    maxConstraint: [number | undefined, number | undefined] | undefined
+  ): void {
+    const { config } = this
+    const [min, max] = extent(
+      mergeArrays(
+        domainComponents.map(c => c.getDataExtent(dimension, config.scaleByDomain))
+      ) as number[]
+    ) // Components with undefined dimension accessors will return [undefined, undefined] but d3.extent will take care of that
+
+    const domainMin = configuredDomain?.[0] ?? min ?? 0
+    const domainMax = configuredDomain?.[1] ?? max ?? 1
+    const domain = [
+      clamp(domainMin, minConstraint?.[0] ?? Number.NEGATIVE_INFINITY, minConstraint?.[1] ?? Number.POSITIVE_INFINITY),
+      clamp(domainMax, maxConstraint?.[0] ?? Number.NEGATIVE_INFINITY, maxConstraint?.[1] ?? Number.POSITIVE_INFINITY),
+    ]
+
+    // Extend the X and Y domains if they're empty and `preventEmptyDomain` was explicitly set to `true`
+    // or just the X domain if there is no data provided and `preventEmptyDomain` set to `null`
+    if (domain[0] === domain[1]) {
+      const hasDataProvided = domainComponents.some(c => c.datamodel.data?.length > 0)
+      if (config.preventEmptyDomain || (config.preventEmptyDomain === null && (!hasDataProvided || dimension === ScaleDimension.Y))) {
+        domain[1] = domain[0] + 1
+      }
+    }
+
+    targetComponents.forEach(c => c.setScaleDomain(dimension, domain))
   }
 
   private _updateScalesDomain<T extends XYComponentCore<Datum>> (...components: T[]): void {
@@ -331,35 +373,20 @@ export class XYContainer<Datum> extends ContainerCore {
 
     const componentsWithDomain = components.filter(c => !c.config.excludeFromDomainCalculation)
 
-    // Loop over all the dimensions
-    Object.values(ScaleDimension).forEach((dimension: ScaleDimension) => {
-      const [min, max] = extent(
-        mergeArrays(
-          componentsWithDomain.map(c => c.getDataExtent(dimension, config.scaleByDomain))
-        ) as number[]
-      ) // Components with undefined dimension accessors will return [undefined, undefined] but d3.extent will take care of that
+    this._applyScaleDomain(ScaleDimension.X, componentsWithDomain, components, config.xDomain, config.xDomainMinConstraint, config.xDomainMaxConstraint)
 
-      const configuredDomain = dimension === ScaleDimension.Y ? config.yDomain : config.xDomain
-      const configuredDomainMinConstraint = dimension === ScaleDimension.Y ? config.yDomainMinConstraint : config.xDomainMinConstraint
-      const configuredDomainMaxConstraint = dimension === ScaleDimension.Y ? config.yDomainMaxConstraint : config.xDomainMaxConstraint
-      const domainMin = configuredDomain?.[0] ?? min ?? 0
-      const domainMax = configuredDomain?.[1] ?? max ?? 1
-      const domain = [
-        clamp(domainMin, configuredDomainMinConstraint?.[0] ?? Number.NEGATIVE_INFINITY, configuredDomainMinConstraint?.[1] ?? Number.POSITIVE_INFINITY),
-        clamp(domainMax, configuredDomainMaxConstraint?.[0] ?? Number.NEGATIVE_INFINITY, configuredDomainMaxConstraint?.[1] ?? Number.POSITIVE_INFINITY),
-      ]
+    const secondaryY = components.filter(c => this._isSecondaryY(c))
+    if (!secondaryY.length) {
+      this._applyScaleDomain(ScaleDimension.Y, componentsWithDomain, components, config.yDomain, config.yDomainMinConstraint, config.yDomainMaxConstraint)
+      return
+    }
 
-      // Extend the X and Y domains if they're empty and `preventEmptyDomain` was explicitly set to `true`
-      // or just the X domain if there is no data provided and `preventEmptyDomain` set to `null`
-      if (domain[0] === domain[1]) {
-        const hasDataProvided = componentsWithDomain.some(c => c.datamodel.data?.length > 0)
-        if (config.preventEmptyDomain || (config.preventEmptyDomain === null && (!hasDataProvided || dimension === ScaleDimension.Y))) {
-          domain[1] = domain[0] + 1
-        }
-      }
-
-      components.forEach(c => c.setScaleDomain(dimension, domain))
-    })
+    // Components on the secondary Y scale get their own domain; the primary domain uses the rest
+    const primaryY = components.filter(c => !this._isSecondaryY(c))
+    const primaryYWithDomain = componentsWithDomain.filter(c => !this._isSecondaryY(c))
+    const secondaryYWithDomain = componentsWithDomain.filter(c => this._isSecondaryY(c))
+    this._applyScaleDomain(ScaleDimension.Y, primaryYWithDomain, primaryY, config.yDomain, config.yDomainMinConstraint, config.yDomainMaxConstraint)
+    this._applyScaleDomain(ScaleDimension.Y, secondaryYWithDomain, secondaryY, config.ySecondaryDomain, undefined, undefined)
   }
 
   private _updateScalesRange<T extends XYComponentCore<Datum>> (...components: T[]): void {
@@ -396,10 +423,10 @@ export class XYContainer<Datum> extends ContainerCore {
   }
 
   private _renderAxes (duration: number): void {
-    const { config: { xAxis, yAxis } } = this
+    const { config: { xAxis, yAxis, yAxisSecondary } } = this
     const margin = this._getMargin()
 
-    const axes = clean([xAxis, yAxis])
+    const axes = clean([xAxis, yAxis, yAxisSecondary])
     axes.forEach(axis => {
       const offset = axis.getOffset(margin)
       axis.g.attr('transform', `translate(${offset.left},${offset.top})`)
@@ -408,8 +435,8 @@ export class XYContainer<Datum> extends ContainerCore {
   }
 
   private _setAutoMargin (): void {
-    const { config: { xAxis, yAxis } } = this
-    const components = clean([...this.components, xAxis, yAxis])
+    const { config: { xAxis, yAxis, yAxisSecondary } } = this
+    const components = clean([...this.components, xAxis, yAxis, yAxisSecondary])
 
     // Calculate margin required by the axes. The scale domains have been updated in `_preRender`
     // We do two iterations on the first render, because the amount and size of ticks can change
@@ -419,7 +446,7 @@ export class XYContainer<Datum> extends ContainerCore {
     for (let i = 0; i < numIterations; i += 1) {
       const axisMargin: Spacing = { top: 0, bottom: 0, left: 0, right: 0 }
       this._updateScalesRange(...components)
-      const axes = clean([xAxis, yAxis])
+      const axes = clean([xAxis, yAxis, yAxisSecondary])
       axes.forEach(axis => {
         axis.preRender()
 
@@ -480,7 +507,7 @@ export class XYContainer<Datum> extends ContainerCore {
   }
 
   public destroy (): void {
-    const { components, config: { tooltip, crosshair, annotations, xAxis, yAxis } } = this
+    const { components, config: { tooltip, crosshair, annotations, xAxis, yAxis, yAxisSecondary } } = this
     super.destroy()
     document.fonts?.removeEventListener('loadingdone', this._onFontsLoaded)
 
@@ -490,5 +517,6 @@ export class XYContainer<Datum> extends ContainerCore {
     annotations?.destroy()
     xAxis?.destroy()
     yAxis?.destroy()
+    yAxisSecondary?.destroy()
   }
 }
