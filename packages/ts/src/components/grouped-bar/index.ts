@@ -20,6 +20,7 @@ import { Orientation } from '@/types/position'
 import { ContinuousScale } from '@/types/scale'
 import { StyleDeclaration } from '@/types/style'
 import { GradientDirection } from '@/types/gradient'
+import { CrosshairPointOffset } from '@/core/xy-component/types'
 
 // Constants
 import { GRADIENT_BAR_DEFAULT_STOPS } from '@/styles/gradients'
