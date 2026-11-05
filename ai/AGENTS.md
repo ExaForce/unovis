@@ -51,6 +51,8 @@ wrapper is generated from it.
    `AGENTS.md` for supported paths and framework exceptions. Use `import type` for types.
 11. **Use core TypeScript for shared docs examples.** If a shared feature is shown through wrappers,
     include all supported frameworks. Use a single wrapper only for framework-specific behavior.
+12. **Prefer `type` over `interface`.** Declare object shapes and extensions of d3 types with `type`
+    (`type A = B & { … }`); `interface` stays for the existing `…ConfigInterface` component configs.
 
 ## Setup & commands
 
