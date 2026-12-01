@@ -90,6 +90,30 @@ size and become scrollable. In that case you'll be able to control the diagram s
 The `Sizing.FitWidth` (or `"fit_width"`)  option is similar to the `Sizing.Extend` option, but the whole component will be scaled down
 proportionally to fit horizontally into its container; vertical scrolling will remain available.
 
+### Adaptive Horizontal Spacing
+With `Sizing.Extend` the layers are `nodeHorizontalSpacing` apart, so a layer with short labels gets as much room as
+the layer with the longest ones. Set `nodeAdaptiveHorizontalSpacing` to `true` to give every layer the room of its own
+widest label: the space after a layer is the label width plus the label padding, `nodeHorizontalSpacing` is the lower
+limit of the space, and `labelMaxWidth` limits the label width. The option works with the labels on the right of the
+nodes (`labelPosition: Position.Right`). The last layer reserves the room for its labels the same way as without the
+option.
+
+### Size Scale
+`extendedSizeScale` scales the size of the diagram with `Sizing.Extend`. It multiplies the node heights, `nodePadding`
+and the horizontal space between the layers, while `nodeWidth` and the text keep their size. Below `1` the labels are
+trimmed to the room they are left with. Above `1` the `labelMaxWidth` limit grows with the scale, so the labels get
+wider. Unlike `zoomScale`, which moves the nodes apart inside the same viewport, the scale changes the size of the
+diagram itself, so it works as a zoom for a diagram in a scrollable container.
+
+The component can tell its size ahead of a render, without the container margins:
+- `getExtendedSize(scale)` returns the `{ width, height }` of the diagram at a scale, the current one by default;
+- `getExtendedSizeFitScale(width, height)` returns the largest scale at which the diagram fits the given size.
+
+```ts
+// The lower limit of a zoom: the whole diagram is in the viewport
+const minScale = Math.min(1, sankey.getExtendedSizeFitScale(viewport.clientWidth, viewport.clientHeight))
+```
+
 ## Interactive Zoom and Pan
 Zooming scales the Sankey layout (not individual SVG elements), preserving stroke widths and label sizes. Mouse wheel zoom and drag panning are supported.
 
