@@ -1,0 +1,20 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.controls label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.viewport {
+  height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--vis-color-grey, #ccc);
+}
