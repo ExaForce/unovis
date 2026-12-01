@@ -1,8 +1,9 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { select } from 'd3-selection'
 import { ZoomBehavior } from 'd3-zoom'
 
 // Types
+import { Sizing } from '@/types/component'
 import { Position } from '@/types/position'
 import { Spacing } from '@/types/spacing'
 import { VerticalAlign } from '@/types/text'
@@ -10,7 +11,9 @@ import { VerticalAlign } from '@/types/text'
 // Local
 import { Sankey } from './index'
 import { SankeyConfigInterface } from './config'
-import { SankeyZoomMode } from './types'
+import { SankeyNode, SankeyZoomMode } from './types'
+import { SANKEY_LABEL_HORIZONTAL_PADDING } from './constants'
+import { estimateRequiredLabelWidth } from './modules/label'
 import { getZoomPivot } from './modules/zoom'
 
 type Node = { id: string; label?: string; subLabel?: string }
@@ -290,5 +293,170 @@ describe('Sankey labels on a zoom', () => {
     const texts = labelTexts(sankey)
     for (const d of longNodes) expect(texts[d.id]).not.toBe(d.label)
     expect(roomAtPanLimit(sankey, 'right')).toBeCloseTo(LABEL_MAX_WIDTH + LABEL_PADDING)
+  })
+})
+
+describe('Sankey extended size', () => {
+  const NODE_WIDTH = 25
+  const LABEL_PADDING = SANKEY_LABEL_HORIZONTAL_PADDING
+  const labels: Record<string, string> = { a: 'A', b: 'A much longer label of the node B', c: 'C', d: 'The node D', e: 'E' }
+  const labelledNodes = nodes.map(d => ({ ...d, label: labels[d.id] }))
+
+  const createExtended = (config: SankeyConfigInterface<Node, Link>): Sankey<Node, Link> => {
+    const sankey = new Sankey<Node, Link>({ duration: 0, labelFontSize: 12, subLabelFontSize: 10, labelPosition: Position.Right, labelExpandTrimmedOnHover: false, ...config })
+    sankey.sizing = Sizing.Extend
+    sankey.setSize(WIDTH, HEIGHT, WIDTH, HEIGHT)
+    sankey.setData({ nodes: labelledNodes.map(d => ({ ...d })), links: links.map(l => ({ ...l })) })
+    return sankey
+  }
+
+  const renderExtended = (config: SankeyConfigInterface<Node, Link>): Sankey<Node, Link> => {
+    const sankey = createExtended(config)
+    sankey.render(0)
+    return sankey
+  }
+
+  const labelWidth = (sankey: Sankey<Node, Link>, id: string): number =>
+    estimateRequiredLabelWidth({ label: labels[id] } as SankeyNode<Node, Link>, sankey.config, 12, 10, sankey.element)
+
+  const layerX = (sankey: Sankey<Node, Link>): number[] => {
+    const x: number[] = []
+    for (const d of sankey.datamodel.nodes) x[d.layer] = d.x0
+    return x
+  }
+
+  const layerSpacing = (sankey: Sankey<Node, Link>): number[] =>
+    layerX(sankey).slice(1).map((x, i) => x - layerX(sankey)[i] - NODE_WIDTH)
+
+  const nodeById = (sankey: Sankey<Node, Link>, id: string): SankeyNode<Node, Link> => sankey.datamodel.nodes.find(d => d.id === id)
+
+  const labelTexts = (sankey: Sankey<Node, Link>): Record<string, string> => Object.fromEntries(
+    Array.from(sankey.element.querySelectorAll<SVGTextElement>(`.${Sankey.selectors.label}`))
+      .map(el => [(select(el).datum() as Node).id, el.textContent])
+  )
+
+  describe('with `nodeAdaptiveHorizontalSpacing`', () => {
+    it('gives every layer the room of its widest label', () => {
+      const sankey = renderExtended({ nodeAdaptiveHorizontalSpacing: true, nodeHorizontalSpacing: 20 })
+      const [first, second] = layerSpacing(sankey)
+      expect(first).toBeCloseTo(labelWidth(sankey, 'b') + LABEL_PADDING)
+      expect(second).toBeCloseTo(labelWidth(sankey, 'c') + LABEL_PADDING)
+      expect(labelTexts(sankey)).toEqual(labels)
+    })
+
+    it('has `nodeHorizontalSpacing` as the lower limit and `labelMaxWidth` as the limit of the label width', () => {
+      const sankey = renderExtended({ nodeAdaptiveHorizontalSpacing: true, nodeHorizontalSpacing: 80, labelMaxWidth: 60 })
+      expect(layerSpacing(sankey)[0]).toBeCloseTo(60 + LABEL_PADDING)
+      expect(layerSpacing(sankey)[1]).toBeCloseTo(80)
+      expect(labelTexts(sankey).b).not.toBe(labels.b)
+    })
+
+    it('keeps the bleed, the height and the node heights of `Sizing.Extend`', () => {
+      const adaptive = renderExtended({ nodeAdaptiveHorizontalSpacing: true })
+      const extended = renderExtended({})
+      expect(internals(adaptive)._bleedCached).toEqual(internals(extended)._bleedCached)
+      expect(internals(adaptive)._bleedCached.right).toBeCloseTo(labelWidth(adaptive, 'd') + LABEL_PADDING)
+      expect(adaptive.getHeight()).toBeCloseTo(extended.getHeight())
+      for (const d of extended.datamodel.nodes) {
+        expect(nodeById(adaptive, d.id).y0).toBeCloseTo(d.y0)
+        expect(nodeById(adaptive, d.id).y1).toBeCloseTo(d.y1)
+      }
+    })
+
+    it('reports the size of the layout', () => {
+      const onLayoutCalculated = vi.fn()
+      const sankey = renderExtended({ nodeAdaptiveHorizontalSpacing: true, nodeHorizontalSpacing: 20, onLayoutCalculated })
+      const bleed = internals(sankey)._bleedCached
+      const width = 3 * NODE_WIDTH + labelWidth(sankey, 'b') + labelWidth(sankey, 'c') + 2 * LABEL_PADDING + bleed.left + bleed.right
+      expect(sankey.getWidth()).toBeCloseTo(width)
+      expect(onLayoutCalculated).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 2, sankey.getWidth(), sankey.getHeight(), bleed)
+    })
+
+    it('does nothing with `Sizing.Fit`', () => {
+      const adaptive = renderSankey({ nodeAdaptiveHorizontalSpacing: true, extendedSizeScale: 2 }, { nodes: labelledNodes.map(d => ({ ...d })), links: links.map(l => ({ ...l })) })
+      const fit = renderSankey({}, { nodes: labelledNodes.map(d => ({ ...d })), links: links.map(l => ({ ...l })) })
+      for (const d of fit.datamodel.nodes) {
+        expect(nodeById(adaptive, d.id)).toMatchObject({ x0: d.x0, x1: d.x1, y0: d.y0, y1: d.y1 })
+      }
+    })
+  })
+
+  describe('with `extendedSizeScale`', () => {
+    it('keeps the size of `Sizing.Extend` at the scale of 1', () => {
+      const sankey = renderExtended({ nodeHorizontalSpacing: 120 })
+      const bleed = internals(sankey)._bleedCached
+      expect(layerSpacing(sankey)).toEqual([expect.closeTo(120), expect.closeTo(120)])
+      expect(sankey.getWidth()).toBeCloseTo(3 * NODE_WIDTH + 2 * 120 + bleed.left + bleed.right)
+    })
+
+    it.each([0.5, 2.5])('multiplies the node heights, the node padding and the layer spacing by %s', (extendedSizeScale) => {
+      const config = { nodeAdaptiveHorizontalSpacing: true, nodeHorizontalSpacing: 20, nodePadding: 8 }
+      const scaled = renderExtended({ ...config, extendedSizeScale })
+      const natural = renderExtended(config)
+
+      expect(layerSpacing(scaled)[0]).toBeCloseTo(layerSpacing(natural)[0] * extendedSizeScale)
+      expect(layerSpacing(scaled)[1]).toBeCloseTo(layerSpacing(natural)[1] * extendedSizeScale)
+      for (const d of natural.datamodel.nodes) {
+        expect(nodeById(scaled, d.id).y0).toBeCloseTo(d.y0 * extendedSizeScale)
+        expect(nodeById(scaled, d.id).y1).toBeCloseTo(d.y1 * extendedSizeScale)
+        expect(nodeById(scaled, d.id).x1 - nodeById(scaled, d.id).x0).toBeCloseTo(NODE_WIDTH)
+      }
+      expect(nodeById(natural, 'e').y0 - nodeById(natural, 'd').y1).toBeCloseTo(8)
+      expect(nodeById(scaled, 'e').y0 - nodeById(scaled, 'd').y1).toBeCloseTo(8 * extendedSizeScale)
+    })
+
+    it('scales the room of the last layer labels below 1, and their width limit above 1', () => {
+      const config = { nodeAdaptiveHorizontalSpacing: true, labelMaxWidth: 30 }
+      const natural = renderExtended(config)
+      const needed = labelWidth(natural, 'd')
+      expect(internals(natural)._bleedCached.right).toBeCloseTo(30 + LABEL_PADDING)
+      expect(internals(renderExtended({ ...config, extendedSizeScale: 0.5 }))._bleedCached.right).toBeCloseTo((30 + LABEL_PADDING) / 2)
+      expect(internals(renderExtended({ ...config, extendedSizeScale: 1.5 }))._bleedCached.right).toBeCloseTo(45 + LABEL_PADDING)
+      expect(internals(renderExtended({ ...config, extendedSizeScale: 4 }))._bleedCached.right).toBeCloseTo(needed + LABEL_PADDING)
+    })
+
+    it('trims the labels to their room below 1 and gives them more room above 1', () => {
+      const config = { nodeAdaptiveHorizontalSpacing: true, nodeHorizontalSpacing: 20, labelMaxWidth: 120 }
+      const textLength = (extendedSizeScale: number): number => labelTexts(renderExtended({ ...config, extendedSizeScale })).b.length
+      expect(textLength(1)).toBeLessThan(labels.b.length)
+      expect(textLength(0.5)).toBeLessThan(textLength(1))
+      expect(textLength(2)).toBe(labels.b.length)
+    })
+
+    it.each([0.3, 1, 2.5])('gives the size at the scale of %s without a render', (extendedSizeScale) => {
+      const config = { nodeAdaptiveHorizontalSpacing: true, nodeHorizontalSpacing: 20, labelMaxWidth: 60 }
+      const rendered = renderExtended({ ...config, extendedSizeScale })
+      const size = createExtended(config).getExtendedSize(extendedSizeScale)
+      expect(size.width).toBeCloseTo(rendered.getWidth())
+      expect(size.height).toBeCloseTo(rendered.getHeight())
+      expect(rendered.getExtendedSize()).toEqual({ width: expect.closeTo(rendered.getWidth()), height: expect.closeTo(rendered.getHeight()) })
+    })
+
+    it('has the size of a smaller scale before the next render', () => {
+      const config = { nodeAdaptiveHorizontalSpacing: true, nodeHorizontalSpacing: 20 }
+      const sankey = renderExtended({ ...config, extendedSizeScale: 2 })
+      const width = sankey.getWidth()
+      sankey.setConfig({ ...sankey.config, extendedSizeScale: 0.5 })
+      expect(sankey.getWidth()).toBeLessThan(width)
+      expect(sankey.getWidth()).toBeCloseTo(sankey.getExtendedSize().width)
+      expect(sankey.getHeight()).toBeCloseTo(sankey.getExtendedSize().height)
+    })
+
+    it('finds the largest scale that fits a size', () => {
+      const sankey = createExtended({ nodeAdaptiveHorizontalSpacing: true, nodeHorizontalSpacing: 20 })
+      const natural = sankey.getExtendedSize(1)
+
+      const fitsWidth = sankey.getExtendedSizeFitScale(natural.width / 2, natural.height)
+      expect(fitsWidth).toBeLessThan(1)
+      expect(sankey.getExtendedSize(fitsWidth).width).toBeCloseTo(natural.width / 2)
+      expect(sankey.getExtendedSize(fitsWidth).height).toBeLessThan(natural.height)
+
+      const fitsHeight = sankey.getExtendedSizeFitScale(natural.width * 10, natural.height * 3)
+      expect(fitsHeight).toBeGreaterThan(1)
+      expect(sankey.getExtendedSize(fitsHeight).height).toBeCloseTo(natural.height * 3)
+
+      expect(sankey.getExtendedSizeFitScale(natural.width, natural.height)).toBeCloseTo(1)
+      expect(sankey.getExtendedSizeFitScale(NODE_WIDTH, natural.height)).toBe(0)
+    })
   })
 })
