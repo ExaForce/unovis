@@ -201,7 +201,7 @@ export function renderNodeLabels<N extends SankeyInputNode, L extends SankeyInpu
     const datum = gSelection.datum()
     const spacing = config.labelMaxWidthTakeAvailableSpace
       ? getXDistanceToNextNode(gSelection, datum, data, config, width)
-      : layerSpacing
+      : labelSpace.layers?.[datum.layer] ?? layerSpacing
 
     return renderLabel(gSelection, datum, config, width, duration, spacing, sankeyMaxLayer, labelSpace)
   })
@@ -280,7 +280,7 @@ export function onNodeMouseOver<N extends SankeyInputNode, L extends SankeyInput
 
   const spacing = config.labelMaxWidthTakeAvailableSpace
     ? getXDistanceToNextNode(nodeSelection, d, data, config, width)
-    : layerSpacing
+    : labelSpace.layers?.[d.layer] ?? layerSpacing
 
   const maxLayer = max(data, d => d.layer)
   if ((config.labelExpandTrimmedOnHover && labelGroup.classed(s.labelTrimmed)) || labelGroup.classed(s.hidden)) {
@@ -302,7 +302,7 @@ export function onNodeMouseOut<N extends SankeyInputNode, L extends SankeyInputL
 
   const spacing = config.labelMaxWidthTakeAvailableSpace
     ? getXDistanceToNextNode(nodeSelection, d, data, config, width)
-    : layerSpacing
+    : labelSpace.layers?.[d.layer] ?? layerSpacing
 
   if (config.labelExpandTrimmedOnHover || labelGroup.classed(s.hidden)) {
     const maxLayer = max(data, d => d.layer)

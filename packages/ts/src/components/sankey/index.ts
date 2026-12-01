@@ -28,7 +28,7 @@ import * as s from './style'
 import { SankeyInputLink, SankeyInputNode, SankeyLayout, SankeyLink, SankeyNode, SankeyZoomMode, SankeyZoomOrigin } from './types'
 
 // Constants
-import { SANKEY_MIN_NODE_BODY_RATIO } from './constants'
+import { SANKEY_FIT_SCALE_ITERATIONS, SANKEY_LABEL_BLOCK_PADDING, SANKEY_LABEL_HORIZONTAL_PADDING, SANKEY_MIN_NODE_BODY_RATIO } from './constants'
 
 // Modules
 import { createLinks, removeLinks, updateLinks } from './modules/link'
@@ -39,8 +39,6 @@ import {
   getLabelOrientation,
   getSubLabelFontSize,
   hasLabelText,
-  SANKEY_LABEL_BLOCK_PADDING,
-  SANKEY_LABEL_SPACING,
   SankeyLabelSpace,
 } from './modules/label'
 import { getZoomPivot } from './modules/zoom'
@@ -64,6 +62,8 @@ export class Sankey<
   private _extendedHeight: number | undefined = undefined
   private _extendedHeightIncreased: number | undefined = undefined
   private _extendedWidthIncreased: number | undefined = undefined
+  private _extendedNodesHeight = 0
+  private _layerSpacing: number[] = []
   private _linksGroup: Selection<SVGGElement, unknown, SVGGElement, unknown>
   private _nodesGroup: Selection<SVGGElement, unknown, SVGGElement, unknown>
   private _backgroundRect: Selection<SVGRectElement, unknown, SVGGElement, unknown>
@@ -142,13 +142,12 @@ export class Sankey<
       let left = 0
       const fallbackLabelMaxWidth = Math.min(this._width / 6, layerSpacing)
       const labelMaxWidth = config.labelMaxWidth || fallbackLabelMaxWidth
-      const labelHorizontalPadding = 2 * SANKEY_LABEL_SPACING + 2 * SANKEY_LABEL_BLOCK_PADDING
       const hasLabelsOnTheLeft = zeroLayerNodes.some(d => hasLabelText(d, config) && getLabelOrientation(d, sankeyProbeSize, config.labelPosition) === Position.Left)
 
       let maxLeftLabelWidth = 0
       if (hasLabelsOnTheLeft) {
         maxLeftLabelWidth = max(zeroLayerNodes, d => estimateRequiredLabelWidth(d, config, labelFontSize, subLabelFontSize, this.element as SVGElement))
-        left = min([labelMaxWidth, maxLeftLabelWidth]) + labelHorizontalPadding
+        left = this._getEdgeLabelSpace(maxLeftLabelWidth, labelMaxWidth)
       }
 
       let right = 0
@@ -156,7 +155,7 @@ export class Sankey<
       let maxRightLabelWidth = 0
       if (hasLabelsOnTheRight) {
         maxRightLabelWidth = max(maxLayerNodes, d => estimateRequiredLabelWidth(d, config, labelFontSize, subLabelFontSize, this.element as SVGElement))
-        right = min([labelMaxWidth, maxRightLabelWidth]) + labelHorizontalPadding
+        right = this._getEdgeLabelSpace(maxRightLabelWidth, labelMaxWidth)
       }
 
       const top = config.labelVerticalAlign === VerticalAlign.Top ? 0
@@ -210,6 +209,12 @@ export class Sankey<
       this._pan = this.config.zoomPan
     } else if (this.prevConfig.zoomPan !== undefined) {
       this._pan = [0, 0]
+    }
+
+    // The size of the layout at another scale says nothing about the size at this one
+    if (this.config.extendedSizeScale !== this.prevConfig.extendedSizeScale) {
+      this._extendedWidthIncreased = undefined
+      this._extendedHeightIncreased = undefined
     }
 
     // Pre-calculate component size for Sizing.EXTEND
@@ -518,15 +523,85 @@ export class Sankey<
         sum(group.map(n => n._state.precalculatedHeight + config.nodePadding)) - config.nodePadding
       )
 
-    const height = max(values) || config.nodeMinHeight
-    this._extendedHeight = height + bleed.top + bleed.bottom
-    this._extendedWidth = Math.max(0, (config.nodeWidth + config.nodeHorizontalSpacing) * Object.keys(groupedByColumn).length - config.nodeHorizontalSpacing + bleed.left + bleed.right)
+    this._extendedNodesHeight = max(values) || config.nodeMinHeight
+    this._layerSpacing = this._getExtendedLayerSpacing()
+    const size = this._getExtendedSize(this._getExtendedSizeScale(), bleed)
+    this._extendedHeight = size.height
+    this._extendedWidth = size.width
+  }
+
+  /** The horizontal space after every layer but the last at the extended size scale of 1.
+   * With `nodeAdaptiveHorizontalSpacing` a layer gets the room of its widest label, and at least `nodeHorizontalSpacing`. */
+  private _getExtendedLayerSpacing (): number[] {
+    const { config, datamodel: { nodes } } = this
+    const layerSpacing = Array.from({ length: this.getSankeyDepth() ?? 0 }, () => config.nodeHorizontalSpacing)
+    if (!config.nodeAdaptiveHorizontalSpacing || !layerSpacing.length) return layerSpacing
+
+    const labelFontSize = getLabelFontSize(config, this.element as SVGElement)
+    const subLabelFontSize = getSubLabelFontSize(config, this.element as SVGElement)
+    for (const d of nodes) {
+      if (d.layer >= layerSpacing.length || !hasLabelText(d, config)) continue
+      const requiredLabelWidth = estimateRequiredLabelWidth(d, config, labelFontSize, subLabelFontSize, this.element as SVGElement)
+      const labelWidth = Math.min(config.labelMaxWidth || Infinity, requiredLabelWidth)
+      layerSpacing[d.layer] = Math.max(layerSpacing[d.layer], labelWidth + SANKEY_LABEL_HORIZONTAL_PADDING)
+    }
+
+    return layerSpacing
+  }
+
+  private _getExtendedSizeScale (): number {
+    return this.sizing === Sizing.Fit ? 1 : this.config.extendedSizeScale
+  }
+
+  /** The room, with the label padding, for the labels at an edge of the chart.
+   * The extended size scale above 1 scales the label width limit, and below 1 it scales the room. */
+  private _getEdgeLabelSpace (requiredWidth: number, maxWidth: number, scale = this._getExtendedSizeScale()): number {
+    return (Math.min(maxWidth * Math.max(1, scale), requiredWidth) + SANKEY_LABEL_HORIZONTAL_PADDING) * Math.min(1, scale)
+  }
+
+  private _getExtendedSize (scale: number, bleed: Spacing): { width: number; height: number } {
+    const { config, datamodel: { nodes } } = this
+    const edgeLabels = this._edgeLabelsCached
+    const left = edgeLabels?.left ? this._getEdgeLabelSpace(edgeLabels.left, edgeLabels.maxWidth, scale) : bleed.left
+    const right = edgeLabels?.right ? this._getEdgeLabelSpace(edgeLabels.right, edgeLabels.maxWidth, scale) : bleed.right
+    const layerCount = nodes.length ? this._layerSpacing.length + 1 : 0
+
+    return {
+      width: Math.max(0, config.nodeWidth * layerCount + sum(this._layerSpacing) * scale + left + right),
+      height: this._extendedNodesHeight * scale + bleed.top + bleed.bottom,
+    }
+  }
+
+  /** The size of the diagram with `Sizing.Extend` at the given `extendedSizeScale`, without rendering it */
+  public getExtendedSize (scale = this._getExtendedSizeScale()): { width: number; height: number } {
+    return this._getExtendedSize(scale, this._bleedCached ?? this.bleed)
+  }
+
+  /** The largest `extendedSizeScale` at which the diagram with `Sizing.Extend` fits the given size */
+  public getExtendedSizeFitScale (width: number, height: number): number {
+    const bleed = this._bleedCached ?? this.bleed
+    const fits = (scale: number): boolean => {
+      const size = this._getExtendedSize(scale, bleed)
+      return size.width <= width && size.height <= height
+    }
+
+    let [low, high] = [0, 1]
+    for (let i = 0; i < SANKEY_FIT_SCALE_ITERATIONS && fits(high); i += 1) [low, high] = [high, high * 2]
+    for (let i = 0; i < SANKEY_FIT_SCALE_ITERATIONS; i += 1) {
+      const middle = (low + high) / 2
+      if (fits(middle)) low = middle
+      else high = middle
+    }
+
+    return low
   }
 
   private _prepareLayout (): void {
     const { config, datamodel } = this
     const bleed = this._bleedCached ?? this.bleed
     const isExtendedSize = this.sizing === Sizing.Extend
+    const sizeScale = this._getExtendedSizeScale()
+    const nodePadding = config.nodePadding * sizeScale
     const sankeyHeight = this.sizing === Sizing.Fit ? this._height : this._extendedHeight
     const sankeyWidth = this.sizing === Sizing.Fit ? this._width : this._extendedWidth
     this._sankey
@@ -545,7 +620,7 @@ export class Sankey<
       for (const node of nodes) {
         const sankeyHeight = this.getHeight() - bleed.top - bleed.bottom
         const nodeHeight = node._state.precalculatedHeight || 1
-        const h = isExtendedSize ? nodeHeight : (sankeyHeight - config.nodePadding * (nodes.length - 1)) * nodeHeight / nodesTotalHeight
+        const h = isExtendedSize ? nodeHeight * sizeScale : (sankeyHeight - nodePadding * (nodes.length - 1)) * nodeHeight / nodesTotalHeight
 
         node.width = Math.max(10, config.nodeWidth)
         node.x0 = 0
@@ -554,7 +629,7 @@ export class Sankey<
         node.y1 = y + Math.max(1, h)
         node.layer = 0
 
-        y = node.y1 + config.nodePadding
+        y = node.y1 + nodePadding
       }
 
       // Apply scaling for manual layout as well
@@ -574,8 +649,9 @@ export class Sankey<
 
     // Calculate sankey
     this._populateLinkAndNodeValues()
-    this._sankey.nodePadding(config.nodePadding)
+    this._sankey.nodePadding(nodePadding)
     this._sankey({ nodes, links })
+    if (config.nodeAdaptiveHorizontalSpacing && this.sizing !== Sizing.Fit) this._applyLayerSpacing()
 
     if (config.nodeAdaptivePadding && this.sizing === Sizing.Fit) {
       const columns = Object.values(groupBy(nodes, d => d.layer))
@@ -595,7 +671,7 @@ export class Sankey<
     //   Extended size nodes that have no links: config.nodeMinHeight
     for (const node of nodes) {
       const singleExtendedSize = isExtendedSize && !node.sourceLinks?.length && !node.targetLinks?.length
-      const h = Math.max(singleExtendedSize ? config.nodeMinHeight : 1, node.y1 - node.y0)
+      const h = Math.max(singleExtendedSize ? config.nodeMinHeight * sizeScale : 1, node.y1 - node.y0)
       const y = (node.y0 + node.y1) / 2
       node.y0 = y - h / 2
       node.y1 = y + h / 2
@@ -608,6 +684,18 @@ export class Sankey<
       const width = max(nodes, d => d.x1) || 0
       this._extendedHeightIncreased = height + bleed.top + bleed.bottom
       this._extendedWidthIncreased = width + bleed.left + bleed.right
+    }
+  }
+
+  private _applyLayerSpacing (): void {
+    const { config, datamodel: { nodes } } = this
+    const sizeScale = this._getExtendedSizeScale()
+    const layerX = [0]
+    for (const spacing of this._layerSpacing) layerX.push(layerX[layerX.length - 1] + config.nodeWidth + spacing * sizeScale)
+
+    for (const n of nodes) {
+      n.x0 = layerX[n.layer]
+      n.x1 = n.x0 + config.nodeWidth
     }
   }
 
@@ -774,22 +862,25 @@ export class Sankey<
   }
 
   /**
-   * `labelMaxWidth` is the limit at the zoom scale of 1, and a horizontal zoom in scales it as it scales the layers.
+   * `labelMaxWidth` is the limit at the scale of 1, and a horizontal zoom in or the extended size scale above 1 scales it as it scales the layers.
    * The labels at the edges of the chart then get the room of a layer, when they need more than the bleed gives them.
    * `horizontalScaleChange` is for the nodes that don't have the current zoom scale yet.
    */
   private _getLabelSpace (bleed: Spacing, horizontalScaleChange = 1): SankeyLabelSpace {
     const { config, datamodel: { nodes } } = this
     const edgeLabels = this._edgeLabelsCached
-    const zoomScale = isFinite(this._zoomScale[0]) ? Math.max(1, this._zoomScale[0]) : 1
-    const labelSpace = { maxWidth: (config.labelMaxWidth ?? Infinity) * zoomScale, left: bleed.left, right: bleed.right }
+    const zoomScale = (isFinite(this._zoomScale[0]) ? Math.max(1, this._zoomScale[0]) : 1) * Math.max(1, this._getExtendedSizeScale())
+    const labelSpace: SankeyLabelSpace = { maxWidth: (config.labelMaxWidth ?? Infinity) * zoomScale, left: bleed.left, right: bleed.right }
+    if (config.nodeAdaptiveHorizontalSpacing && this.sizing !== Sizing.Fit) {
+      const layerX = this.getLayerXCenters()
+      labelSpace.layers = layerX.slice(1).map((x, i) => x - layerX[i] - config.nodeWidth)
+    }
     if (zoomScale === 1 || !edgeLabels || !this.getSankeyDepth()) return labelSpace
 
-    const labelHorizontalPadding = 2 * SANKEY_LABEL_SPACING + 2 * SANKEY_LABEL_BLOCK_PADDING
     const layerSpacing = this._getLayerSpacing(nodes, isFinite(horizontalScaleChange) ? horizontalScaleChange : 1)
-    const layerLabelWidth = Math.min(layerSpacing - labelHorizontalPadding, edgeLabels.maxWidth * zoomScale)
-    if (edgeLabels.left) labelSpace.left = Math.max(bleed.left, Math.min(layerLabelWidth, edgeLabels.left) + labelHorizontalPadding)
-    if (edgeLabels.right) labelSpace.right = Math.max(bleed.right, Math.min(layerLabelWidth, edgeLabels.right) + labelHorizontalPadding)
+    const layerLabelWidth = Math.min(layerSpacing - SANKEY_LABEL_HORIZONTAL_PADDING, edgeLabels.maxWidth * zoomScale)
+    if (edgeLabels.left) labelSpace.left = Math.max(bleed.left, Math.min(layerLabelWidth, edgeLabels.left) + SANKEY_LABEL_HORIZONTAL_PADDING)
+    if (edgeLabels.right) labelSpace.right = Math.max(bleed.right, Math.min(layerLabelWidth, edgeLabels.right) + SANKEY_LABEL_HORIZONTAL_PADDING)
 
     return labelSpace
   }

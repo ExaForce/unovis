@@ -79,6 +79,13 @@ export interface SankeyConfigInterface<N extends SankeyInputNode, L extends Sank
   nodeAlign?: SankeyNodeAlign;
   /** Horizontal space between the nodes. Extended Sizing property only. Default: `150` */
   nodeHorizontalSpacing?: number;
+  /** Set the horizontal space after every layer to what its widest label needs. `nodeHorizontalSpacing` becomes the lower limit
+   * of the space, and `labelMaxWidth` limits the label width. For the labels on the right of the nodes.
+   * Extended Sizing property only. Default: `false` */
+  nodeAdaptiveHorizontalSpacing?: boolean;
+  /** Scale of the diagram size. Multiplies the node heights, `nodePadding` and the horizontal space between the nodes,
+   * and the text keeps its size. Extended Sizing property only. Default: `1` */
+  extendedSizeScale?: number;
   /** Minimum node height. Extended Sizing property only. Default: `20` */
   nodeMinHeight?: number;
   /** Maximum node height. Extended Sizing property only. Default: `100` */
@@ -199,6 +206,8 @@ export const SankeyDefaultConfig: SankeyConfigInterface<SankeyInputNode, SankeyI
   nodeWidth: 25,
   nodeAlign: SankeyNodeAlign.Justify,
   nodeHorizontalSpacing: 150,
+  nodeAdaptiveHorizontalSpacing: false,
+  extendedSizeScale: 1,
   nodeMinHeight: 20,
   nodeMaxHeight: 100,
   nodePadding: 2,

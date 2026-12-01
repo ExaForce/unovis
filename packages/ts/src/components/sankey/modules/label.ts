@@ -19,11 +19,11 @@ import { SankeyInputLink, SankeyInputNode, SankeyNode, SankeySubLabelPlacement }
 // Config
 import { SankeyConfigInterface } from '../config'
 
+// Constants
+import { SANKEY_LABEL_BLOCK_PADDING, SANKEY_LABEL_HORIZONTAL_PADDING, SANKEY_LABEL_SPACING } from '../constants'
+
 // Styles
 import * as s from '../style'
-
-export const SANKEY_LABEL_SPACING = 10
-export const SANKEY_LABEL_BLOCK_PADDING = 6.5
 
 /** The width the labels can take at the current zoom */
 export type SankeyLabelSpace = {
@@ -33,6 +33,8 @@ export type SankeyLabelSpace = {
   left: number;
   /** The room, with the label padding, for the labels on the right of the last layer */
   right: number;
+  /** The room, with the label padding, after every layer but the last, when the layers are not evenly spaced */
+  layers?: number[];
 }
 
 export function getLabelFontSize<N extends SankeyInputNode, L extends SankeyInputLink> (
@@ -196,24 +198,22 @@ export function getLabelMaxWidth<N extends SankeyInputNode, L extends SankeyInpu
   sankeyMaxLayer: number,
   labelSpace: SankeyLabelSpace
 ): number {
-  const labelHorizontalPadding = 2 * SANKEY_LABEL_SPACING + 2 * SANKEY_LABEL_BLOCK_PADDING
-
   // Single-layer layouts (e.g. linkless nodes) are rendered centered rather than pinned to a
   // container edge, so the label doesn't spill into the bleed margin — it has roughly half of the
   // free horizontal space on its side.
   if (sankeyMaxLayer === 0) {
-    return clamp(layerSpacing / 2 - labelHorizontalPadding, 0, labelSpace.maxWidth)
+    return clamp(layerSpacing / 2 - SANKEY_LABEL_HORIZONTAL_PADDING, 0, labelSpace.maxWidth)
   }
 
   if (d.layer === 0 && labelOrientation === Position.Left) {
-    return labelSpace.left - labelHorizontalPadding
+    return Math.max(0, labelSpace.left - SANKEY_LABEL_HORIZONTAL_PADDING)
   }
 
   if (d.layer === sankeyMaxLayer && labelOrientation === Position.Right) {
-    return labelSpace.right - labelHorizontalPadding
+    return Math.max(0, labelSpace.right - SANKEY_LABEL_HORIZONTAL_PADDING)
   }
 
-  return clamp(layerSpacing - labelHorizontalPadding, 0, labelSpace.maxWidth)
+  return clamp(layerSpacing - SANKEY_LABEL_HORIZONTAL_PADDING, 0, labelSpace.maxWidth)
 }
 
 export function renderLabel<N extends SankeyInputNode, L extends SankeyInputLink> (
