@@ -497,7 +497,7 @@ export class LeafletMap<Datum extends GenericDataRecord> extends ComponentCore<D
     if (duration) {
       this._map.leaflet.flyToBounds(bounds, { duration, padding })
     } else {
-      this._map.leaflet.fitBounds(bounds, { padding })
+      this._map.leaflet.fitBounds(bounds, { padding, animate: false })
     }
   }
 
@@ -823,6 +823,8 @@ export class LeafletMap<Datum extends GenericDataRecord> extends ComponentCore<D
     this._map = undefined
 
     map?.stop()
+    // Leaflet's `remove()` doesn't cancel the zoom animation timer, clearing the flag makes its callback a no-op
+    if (map) (map as any)._animatingZoom = false
     map?.remove()
     this.resizeObserver?.disconnect()
     this.themeObserver?.disconnect()
