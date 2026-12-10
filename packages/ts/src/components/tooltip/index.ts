@@ -12,8 +12,21 @@ import { merge, throttle } from '@/utils/data'
 // Config
 import { TooltipDefaultConfig, TooltipConfigInterface } from './config'
 
+// Local Types
+import { TooltipTemplate, TooltipTriggerConfig } from './types'
+
 // Style
 import * as s from './style'
+
+type TooltipPlacementSettings = Pick<TooltipConfigInterface, 'followCursor' | 'horizontalPlacement' | 'horizontalShift' | 'verticalPlacement' | 'verticalShift'> & {
+  overriddenHorizontalPlacement: string | undefined;
+}
+
+type TooltipTriggerMatch = {
+  selector: string;
+  element: HTMLElement | SVGGElement;
+  template: TooltipTemplate;
+}
 
 export class Tooltip {
   element: HTMLElement
@@ -28,11 +41,13 @@ export class Tooltip {
   private _isShown = false
   private _container: HTMLElement
   private _mutationObserver: MutationObserver
-  private _hoveredElement: HTMLElement | SVGElement
+  private _hoveredElement: HTMLElement | SVGElement | undefined
   private _position: [number, number]
   private _overriddenHorizontalPlacement: Position.Left | Position.Right | string | undefined
   private _hideDelayTimeoutId: ReturnType<typeof setTimeout> | undefined
   private _showDelayTimeoutId: ReturnType<typeof setTimeout> | undefined
+  private _triggerSelector: string | undefined
+  private _clickedElement: HTMLElement | SVGElement | undefined
 
   constructor (config: TooltipConfigInterface = {}) {
     this.element = document.createElement('div')
@@ -48,14 +63,7 @@ export class Tooltip {
     // if the content has been dynamically changed
     this._mutationObserver = new MutationObserver(() => {
       if (!this._isShown) return
-
-      // Handle changes to the content of this.div
-      // Add your logic here
-      if (!this.config.followCursor && this._hoveredElement) {
-        this.placeByElement(this._hoveredElement)
-      } else if (this._position) {
-        this.place({ x: this._position[0], y: this._position[1] })
-      }
+      this._updatePlacement()
     })
 
     this._mutationObserver.observe(this.div.node(), { childList: true, subtree: true })
@@ -106,11 +114,14 @@ export class Tooltip {
 
   /** Show the tooltip immediately by providing content and position */
   public show (html: string | HTMLElement | null | void, pos: { x: number; y: number }): void {
+    this._triggerSelector = undefined
+    this._hoveredElement = undefined
     this.render(html)
     this.place(pos)
   }
 
   private _hide (): void {
+    this._triggerSelector = undefined
     this.div
       .classed(s.show, false) // The `show` class triggers the opacity transition
       .on('transitionend', () => {
@@ -152,10 +163,38 @@ export class Tooltip {
       window.clearTimeout(this._showDelayTimeoutId)
       this._showDelayTimeoutId = setTimeout(() => {
         this._display()
-        this.place({ x: this._position[0], y: this._position[1] })
+        this._updatePlacement()
       }, this.config.showDelay)
     } else {
       this._display()
+    }
+  }
+
+  private _updatePlacement (): void {
+    if (!this._getPlacementSettings().followCursor && this._hoveredElement) {
+      this.placeByElement(this._hoveredElement)
+    } else if (this._position) {
+      this.place({ x: this._position[0], y: this._position[1] })
+    }
+  }
+
+  private _getTriggerConfig (selector: string | undefined): TooltipTriggerConfig | undefined {
+    const trigger = selector ? this.config.triggers?.[selector] : undefined
+    return trigger && typeof trigger !== 'function' ? trigger : undefined
+  }
+
+  private _getPlacementSettings (): TooltipPlacementSettings {
+    const { config } = this
+    const trigger = this._getTriggerConfig(this._triggerSelector)
+    const triggerHorizontalPlacement = trigger?.horizontalPlacement ?? undefined
+
+    return {
+      followCursor: trigger?.followCursor ?? config.followCursor,
+      horizontalPlacement: triggerHorizontalPlacement ?? config.horizontalPlacement,
+      horizontalShift: trigger?.horizontalShift ?? config.horizontalShift,
+      verticalPlacement: trigger?.verticalPlacement ?? config.verticalPlacement,
+      verticalShift: trigger?.verticalShift ?? config.verticalShift,
+      overriddenHorizontalPlacement: triggerHorizontalPlacement === undefined ? this._overriddenHorizontalPlacement : undefined,
     }
   }
 
@@ -167,30 +206,30 @@ export class Tooltip {
       return
     }
 
-    const { config } = this
+    const settings = this._getPlacementSettings()
     const tooltipWidth = this.element.offsetWidth
     const tooltipHeight = this.element.offsetHeight
 
-    const horizontalPlacement = this._overriddenHorizontalPlacement ||
-      (config.horizontalPlacement === Position.Auto
+    const horizontalPlacement = settings.overriddenHorizontalPlacement ||
+      (settings.horizontalPlacement === Position.Auto
         ? Position.Center
-        : config.horizontalPlacement)
+        : settings.horizontalPlacement)
 
-    const verticalPlacement = config.verticalPlacement === Position.Auto
+    const verticalPlacement = settings.verticalPlacement === Position.Auto
       ? ((pos.y - tooltipHeight) < 0 ? Position.Bottom : Position.Top)
-      : config.verticalPlacement
+      : settings.verticalPlacement
 
     // Todo: Get rid of the hardcoded margin in version 2.0
     // Can be simply replaced with `verticalShift` and `horizontalShift`
     // but it'll be a breaking change
     const margin = 5
-    const translateX = horizontalPlacement === Position.Left ? -tooltipWidth - margin - config.horizontalShift
+    const translateX = horizontalPlacement === Position.Left ? -tooltipWidth - margin - settings.horizontalShift
       : horizontalPlacement === Position.Center ? -tooltipWidth / 2
-        : margin + config.horizontalShift
+        : margin + settings.horizontalShift
 
-    const translateY = verticalPlacement === Position.Bottom ? margin + config.verticalShift
+    const translateY = verticalPlacement === Position.Bottom ? margin + settings.verticalShift
       : verticalPlacement === Position.Center ? -tooltipHeight / 2
-        : -margin - config.verticalShift - tooltipHeight
+        : -margin - settings.verticalShift - tooltipHeight
 
     // translateX and translateY variables shift the tooltip from the default position (above the cursor, centred horizontally)
     const [top, left] = this._constraintPosToContainer(pos.x + translateX, pos.y + translateY, tooltipWidth, tooltipHeight)
@@ -198,7 +237,7 @@ export class Tooltip {
   }
 
   public placeByElement (hoveredElement: SVGElement | HTMLElement): void {
-    const { config } = this
+    const settings = this._getPlacementSettings()
 
     // Store the hovered element and the event for future reference,
     // i.e. to re-position the tooltip if the content has been changed
@@ -224,20 +263,20 @@ export class Tooltip {
       pageY: hoveredElementRect.y,
     }, this._container)
 
-    const horizontalPlacement = this._overriddenHorizontalPlacement || (
-      config.horizontalPlacement === Position.Auto
+    const horizontalPlacement = settings.overriddenHorizontalPlacement || (
+      settings.horizontalPlacement === Position.Auto
         ? (elementPos[0] - tooltipWidth < 0 ? Position.Right
           : elementPos[0] + tooltipWidth > containerWidth ? Position.Left : Position.Center)
-        : config.horizontalPlacement
+        : settings.horizontalPlacement
     )
 
     let translateX = 0
     switch (horizontalPlacement) {
       case Position.Left:
-        translateX = -tooltipWidth - margin - config.horizontalShift
+        translateX = -tooltipWidth - margin - settings.horizontalShift
         break
       case Position.Right:
-        translateX = hoveredElementRect.width + margin + config.horizontalShift
+        translateX = hoveredElementRect.width + margin + settings.horizontalShift
         break
       case Position.Center:
       default:
@@ -245,10 +284,10 @@ export class Tooltip {
         break
     }
 
-    const verticalPlacement = config.verticalPlacement === Position.Auto
+    const verticalPlacement = settings.verticalPlacement === Position.Auto
       ? (horizontalPlacement !== Position.Center ? Position.Center
         : elementPos[1] - tooltipHeight < 0 ? Position.Bottom : Position.Top)
-      : config.verticalPlacement
+      : settings.verticalPlacement
 
     let translateY = -tooltipHeight
     switch (verticalPlacement) {
@@ -256,11 +295,11 @@ export class Tooltip {
         translateY += (tooltipHeight + hoveredElementRect.height) / 2
         break
       case Position.Bottom:
-        translateY += tooltipHeight + hoveredElementRect.height + margin + config.verticalShift
+        translateY += tooltipHeight + hoveredElementRect.height + margin + settings.verticalShift
         break
       case Position.Top:
       default:
-        translateY += -margin - config.verticalShift
+        translateY += -margin - settings.verticalShift
         break
     }
 
@@ -350,6 +389,26 @@ export class Tooltip {
     }
   }
 
+  private _findTrigger (path: (HTMLElement | SVGGElement)[], componentNode: Element | null): TooltipTriggerMatch | undefined {
+    // Get the latest config because it could have been changed after the event was triggered
+    const { triggers } = this.config
+
+    // Go through all of the configured triggers
+    for (const selector of Object.keys(triggers)) {
+      const trigger = triggers[selector]
+      const template = typeof trigger === 'function' ? trigger : trigger?.template
+      if (!template) continue // Skip if the trigger is not configured
+
+      // Go through all of the elements in the event path (from the deepest element upwards)
+      for (const element of path) {
+        if (element === componentNode) break // Break on the component's level (usually the `<g>` element)
+        if (element.classList.contains(selector)) return { selector, element, template }
+      }
+    }
+
+    return undefined
+  }
+
   private _setUpEvents (): void {
     const { config } = this
 
@@ -375,46 +434,52 @@ export class Tooltip {
         // until `pointerup` or `pointercancel` (fired when the browser takes over the gesture to scroll the page).
         // Mouse shows it on `pointermove` the same way as on hover. A pen can't always hover, so it uses `pointerdown` too
         .on('pointermove.tooltip pointerdown.tooltip', (e: PointerEvent) => {
-          if (e.type === 'pointerdown' && e.pointerType !== 'touch' && e.pointerType !== 'pen') return
+          const isMousePointerDown = e.type === 'pointerdown' && e.pointerType !== 'touch' && e.pointerType !== 'pen'
           if (e.pointerType === 'touch' && !e.isPrimary) return // Ignore all the fingers except the first one
 
-          const { config: currentConfig } = this // get latest config because it could have been changed after the event was triggered
           const path: (HTMLElement | SVGGElement)[] = (e.composedPath && e.composedPath()) || (e as any).path || [e.target]
+          const match = this._findTrigger(path, selection.node())
 
-          // Go through all of the configured triggers
-          for (const className of Object.keys(currentConfig.triggers)) {
-            const template = currentConfig.triggers[className]
-            if (!template) continue // Skip if the trigger is not configured
+          if (isMousePointerDown) {
+            if (match && this._getTriggerConfig(match.selector)?.hideOnClick) {
+              this._clickedElement = match.element
+              window.clearTimeout(this._showDelayTimeoutId)
+              window.clearTimeout(this._hideDelayTimeoutId)
+              this._hide()
+            }
+            return
+          }
 
-            // Go through all of the elements in the event path (from the deepest element upwards)
-            for (const el of path) {
-              if (el === selection.node()) break // Break on the component's level (usually the `<g>` element)
-              if (el.classList.contains(className)) { // If there's a match, show the tooltip
-                // Query the trigger elements only after a match (we need the element index for the template)
-                const els = selection.selectAll<HTMLElement | SVGGElement, unknown>(`.${className}`).nodes()
-                const i = els.indexOf(el)
-                const d = select(el).datum()
-                const content = template(d, i, els)
-                const [x, y] = this.isContainerBody() ? [e.clientX, e.clientY] : pointer(e, this._container)
-                if (content === null) {
-                  // If the content is `null`, we hide the tooltip
-                  this.hide()
-                } else {
-                  // Otherwise we show the tooltip, but don't render the content if it's `undefined` or
-                  // an empty string. This way we can allow it to work with things like `createPortal` in React
-                  this.render(content)
-                  if (currentConfig.followCursor) this.place({ x, y })
-                  else this.placeByElement(el)
-                }
+          if (match) {
+            const { selector, element: el, template } = match
+            if (el !== this._clickedElement) {
+              this._clickedElement = undefined
+              this._triggerSelector = selector
 
-                // Stop propagation to prevent other interfering events from being triggered, e.g. Crosshair
-                e.stopPropagation()
-
-                // Stop looking for other matches
-                return
+              // Query the trigger elements only after a match (we need the element index for the template)
+              const els = selection.selectAll<HTMLElement | SVGGElement, unknown>(`.${selector}`).nodes()
+              const i = els.indexOf(el)
+              const d = select(el).datum()
+              const content = template(d, i, els)
+              const [x, y] = this.isContainerBody() ? [e.clientX, e.clientY] : pointer(e, this._container)
+              if (content === null) {
+                // If the content is `null`, we hide the tooltip
+                this.hide()
+              } else {
+                // Otherwise we show the tooltip, but don't render the content if it's `undefined` or
+                // an empty string. This way we can allow it to work with things like `createPortal` in React
+                this.render(content)
+                if (this._getPlacementSettings().followCursor) this.place({ x, y })
+                else this.placeByElement(el)
               }
             }
+
+            // Stop propagation to prevent other interfering events from being triggered, e.g. Crosshair
+            e.stopPropagation()
+            return
           }
+
+          this._clickedElement = undefined
 
           // Hide the tooltip if the event didn't pass through any of the configured triggers.
           // We use the `this._isShown` condition as a little performance optimization tweak
@@ -428,6 +493,7 @@ export class Tooltip {
         .on('pointerleave.tooltip', (e: PointerEvent) => {
           if (e.pointerType === 'touch' && !e.isPrimary) return
           e.stopPropagation() // Stop propagation to prevent other interfering events from being triggered, e.g. Crosshair
+          this._clickedElement = undefined
           this.hide()
         })
     })
