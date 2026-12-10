@@ -102,6 +102,11 @@ export class VisBoxplotComponent<Datum> implements BoxplotConfigInterface<Datum>
    * Default: `false` */
   @Input() excludeFromDomainCalculation?: boolean
 
+  /** Bind the component to the container's secondary Y scale, which has its own domain but shares
+   * the primary scale's range. On an Axis component this also marks it as the secondary Y axis.
+   * Default: `undefined` */
+  @Input() useSecondaryYScale?: boolean
+
   /** Median accessor function. Defines the position of the median line inside the box.
    * Default: `undefined` */
   @Input() median?: NumericAccessor<Datum>
@@ -154,8 +159,8 @@ export class VisBoxplotComponent<Datum> implements BoxplotConfigInterface<Datum>
   }
 
   private getConfig (): BoxplotConfigInterface<Datum> {
-    const { duration, events, attributes, x, id, color, colorKeys, xScale, yScale, excludeFromDomainCalculation, median, quartiles, whiskers, barWidth, barMaxWidth, dataStep, barPadding, roundedCorners, cursor } = this
-    const config = { duration, events, attributes, x, id, color, colorKeys, xScale, yScale, excludeFromDomainCalculation, median, quartiles, whiskers, barWidth, barMaxWidth, dataStep, barPadding, roundedCorners, cursor }
+    const { duration, events, attributes, x, id, color, colorKeys, xScale, yScale, excludeFromDomainCalculation, useSecondaryYScale, median, quartiles, whiskers, barWidth, barMaxWidth, dataStep, barPadding, roundedCorners, cursor } = this
+    const config = { duration, events, attributes, x, id, color, colorKeys, xScale, yScale, excludeFromDomainCalculation, useSecondaryYScale, median, quartiles, whiskers, barWidth, barMaxWidth, dataStep, barPadding, roundedCorners, cursor }
     const keys = Object.keys(config) as (keyof BoxplotConfigInterface<Datum>)[]
     keys.forEach(key => { if (config[key] === undefined) delete config[key] })
 
