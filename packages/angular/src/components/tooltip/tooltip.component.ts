@@ -1,6 +1,6 @@
 // !!! This code was automatically generated. You should not change it !!!
 import { Component, AfterViewInit, Input, SimpleChanges } from '@angular/core'
-import { Tooltip, TooltipConfigInterface, ContainerCore, ComponentCore, Position } from '@unovis/ts'
+import { Tooltip, TooltipConfigInterface, ContainerCore, ComponentCore, Position, TooltipTrigger } from '@unovis/ts'
 import { VisGenericComponent } from '../../core'
 
 @Component({
@@ -52,9 +52,22 @@ export class VisTooltipComponent implements TooltipConfigInterface, AfterViewIni
    * {
    * \[Area.selectors.area]: (d: AreaDatum[]) => `<div>${d.value.toString()}</div>
    * }
+   * ```
+   *
+   * A trigger can also be an object with the `template` function and its own placement settings,
+   * which override the Tooltip settings of the same name for this trigger:
+   * ```
+   * {
+   *  [Graph.selectors.node]: {
+   *    template: (d: NodeDatum) => d.label,
+   *    followCursor: false,
+   *    verticalPlacement: Position.Bottom,
+   *    hideOnClick: true,
+   *  }
+   * }
    * ``` */
   @Input() triggers?: {
-    [selector: string]: ((data: any, i: number, elements: (HTMLElement | SVGElement)[]) => string | HTMLElement | undefined | null | void) | undefined | null;
+    [selector: string]: TooltipTrigger | undefined | null;
   }
 
   /** Custom DOM attributes for the tooltip. Useful when you need to refer to a specific tooltip instance
