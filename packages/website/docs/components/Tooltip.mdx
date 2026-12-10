@@ -137,6 +137,57 @@ const triggers = {
   }}
 />
 
+#### Per-Trigger Settings
+A trigger can also be an object with the trigger function in `template` and its own placement settings:
+
+```ts
+type TooltipTriggerConfig = {
+  template: (datum: T, i: number, els: Element[]) => string | HTMLElement | null | void;
+  followCursor?: boolean;
+  horizontalPlacement?: Position | string;
+  horizontalShift?: number;
+  verticalPlacement?: Position | string;
+  verticalShift?: number;
+  hideOnClick?: boolean;
+}
+```
+
+Each placement setting overrides the _Tooltip_ setting of the same name, but only while this trigger shows the tooltip.
+A setting that the trigger doesn't set falls back to the _Tooltip_ setting. Plain function triggers always use the
+_Tooltip_ settings.
+
+In this example, the tooltip of a link label follows the cursor, and the tooltip of a custom header element is
+anchored below the header:
+
+```tsx
+import { Graph, Position } from '@unovis/ts'
+
+<VisTooltip
+  triggers={{
+    [Graph.selectors.linkLabel]: l => l.description || null,
+    [headerClassName]: {
+      template: getHeaderTooltip,
+      followCursor: false,
+      horizontalPlacement: Position.Center,
+      verticalPlacement: Position.Bottom,
+      hideOnClick: true,
+    },
+  }}
+  verticalShift={5}
+/>
+```
+
+Set `hideOnClick` to `true` to hide the tooltip when the trigger element is pressed with a mouse. The tooltip stays
+hidden until the pointer leaves the element. It doesn't change touch and pen input, which show the tooltip on press.
+
+:::tip
+
+With `followCursor: false` and the default `horizontalPlacement` (`Position.Auto`), the tooltip of an element near the
+left or right edge of the container is placed to the side of the element. Set `horizontalPlacement` to
+`Position.Center` to keep the tooltip centered on the element.
+
+:::
+
 ## Position
 ### Horizontal Placement
 <Tooltip {...tooltipProps("Scatter")} horizontalPlacement="left" containerProps={{ padding: { left: 100, right: 100 }}}/>
