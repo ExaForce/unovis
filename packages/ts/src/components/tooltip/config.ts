@@ -3,6 +3,7 @@ import { ComponentCore } from '@/core/component'
 
 // Types
 import { Position } from '@/types/position'
+import { TooltipTrigger } from './types'
 
 export interface TooltipConfigInterface {
   /** An array of visualization components to interact with. Default: `[]` */
@@ -39,9 +40,22 @@ export interface TooltipConfigInterface {
    *   [Area.selectors.area]: (d: AreaDatum[]) => `<div>${d.value.toString()}</div>
    * }
    * ```
+   *
+   * A trigger can also be an object with the `template` function and its own placement settings,
+   * which override the Tooltip settings of the same name for this trigger:
+   * ```
+   * {
+   *   [Graph.selectors.node]: {
+   *     template: (d: NodeDatum) => d.label,
+   *     followCursor: false,
+   *     verticalPlacement: Position.Bottom,
+   *     hideOnClick: true,
+   *   }
+   * }
+   * ```
    */
   triggers?: {
-    [selector: string]: ((data: any, i: number, elements: (HTMLElement | SVGElement)[]) => string | HTMLElement | undefined | null | void) | undefined | null;
+    [selector: string]: TooltipTrigger | undefined | null;
   };
   /** Custom DOM attributes for the tooltip. Useful when you need to refer to a specific tooltip instance
    * by using a CSS selector. Attributes configuration object has the following structure:

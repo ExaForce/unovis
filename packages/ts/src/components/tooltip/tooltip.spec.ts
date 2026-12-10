@@ -7,8 +7,12 @@ import { XYContainer } from '@/containers/xy-container'
 import { Tooltip } from '@/components/tooltip'
 import { Line } from '@/components/line'
 
+// Types
+import { Position } from '@/types/position'
+
 // Config
 import { TooltipConfigInterface } from './config'
+import { TooltipTriggerConfig } from './types'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
@@ -277,6 +281,177 @@ describe('Tooltip pointer events (jsdom)', () => {
       tooltip.element.dispatchEvent(pointerEvent('pointerleave', { pointerType: 'mouse' }))
       vi.advanceTimersByTime(50)
       expect(isShown(tooltip)).toBe(false)
+    })
+  })
+
+  describe('per-trigger settings', () => {
+    type PlacementSettings = { followCursor: boolean; horizontalPlacement: string; verticalPlacement: string; verticalShift: number; overriddenHorizontalPlacement: string | undefined }
+    const getPlacementSettings = (tooltip: Tooltip): PlacementSettings =>
+      (tooltip as unknown as { _getPlacementSettings: () => PlacementSettings })._getPlacementSettings()
+
+    /** Adds an element with the `header` class, which is an object trigger anchored below the element */
+    function setUpTriggers (config: TooltipConfigInterface = {}, headerTrigger: Partial<TooltipTriggerConfig> = {}): TooltipSetup & { header: SVGRectElement } {
+      const setup = setUpTooltip({
+        triggers: {
+          segment: (d: string) => `Segment ${d}`,
+          header: {
+            template: (d: string) => `Header ${d}`,
+            followCursor: false,
+            horizontalPlacement: Position.Center,
+            verticalPlacement: Position.Bottom,
+            verticalShift: 12,
+            ...headerTrigger,
+          },
+        },
+        verticalShift: 5,
+        ...config,
+      })
+      const header = select(setup.g).append('rect').datum('H').attr('class', 'header').node()
+      return { ...setup, header }
+    }
+
+    it('renders the template of an object trigger', () => {
+      const { header, tooltip } = setUpTriggers()
+
+      header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+      expect(isShown(tooltip)).toBe(true)
+      expect(tooltip.element.textContent).toBe('Header H')
+    })
+
+    it('places by the element for an anchored trigger and by the cursor for a function trigger', () => {
+      const { header, paths, tooltip } = setUpTriggers()
+      const place = vi.spyOn(tooltip, 'place')
+      const placeByElement = vi.spyOn(tooltip, 'placeByElement')
+
+      for (let n = 0; n < 2; n++) {
+        header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+        expect(placeByElement).toHaveBeenCalledTimes(1)
+        expect(placeByElement).toHaveBeenCalledWith(header)
+        expect(place).not.toHaveBeenCalled()
+        placeByElement.mockClear()
+
+        paths[0].dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+        expect(place).toHaveBeenCalledTimes(1)
+        expect(placeByElement).not.toHaveBeenCalled()
+        place.mockClear()
+      }
+    })
+
+    it('applies the placement of a trigger only to that trigger', () => {
+      const { header, paths, tooltip } = setUpTriggers()
+
+      header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+      expect(getPlacementSettings(tooltip)).toMatchObject({ followCursor: false, verticalPlacement: Position.Bottom, verticalShift: 12 })
+
+      paths[0].dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+      expect(getPlacementSettings(tooltip)).toMatchObject({ followCursor: true, verticalPlacement: Position.Top, verticalShift: 5 })
+    })
+
+    it('falls back to the Tooltip settings for the fields a trigger doesn\'t set', () => {
+      const { header, tooltip } = setUpTriggers({}, { verticalShift: undefined })
+
+      header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+      expect(getPlacementSettings(tooltip)).toMatchObject({ verticalPlacement: Position.Bottom, verticalShift: 5 })
+    })
+
+    it('lets the horizontal placement of a trigger win over the overridden one', () => {
+      const { header, paths, tooltip } = setUpTriggers()
+      tooltip.overrideHorizontalPlacement(Position.Left)
+
+      header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+      expect(getPlacementSettings(tooltip).overriddenHorizontalPlacement).toBeUndefined()
+
+      paths[0].dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+      expect(getPlacementSettings(tooltip).overriddenHorizontalPlacement).toBe(Position.Left)
+    })
+
+    it('places with the Tooltip settings on `show()`', () => {
+      const { header, tooltip } = setUpTriggers()
+      header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+      const place = vi.spyOn(tooltip, 'place')
+      const placeByElement = vi.spyOn(tooltip, 'placeByElement')
+
+      tooltip.show('Crosshair', { x: 10, y: 20 })
+      expect(place).toHaveBeenCalledWith({ x: 10, y: 20 })
+      expect(placeByElement).not.toHaveBeenCalled()
+      expect(getPlacementSettings(tooltip)).toMatchObject({ followCursor: true, verticalPlacement: Position.Top, verticalShift: 5 })
+    })
+
+    it('places an anchored trigger by the element after `showDelay`', () => {
+      vi.useFakeTimers()
+      const { header, tooltip } = setUpTriggers({ showDelay: 100 })
+      const place = vi.spyOn(tooltip, 'place')
+      const placeByElement = vi.spyOn(tooltip, 'placeByElement')
+
+      header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+      expect(isShown(tooltip)).toBe(false)
+      placeByElement.mockClear()
+
+      vi.advanceTimersByTime(100)
+      expect(isShown(tooltip)).toBe(true)
+      expect(placeByElement).toHaveBeenCalledWith(header)
+      expect(place).not.toHaveBeenCalled()
+    })
+
+    describe('hideOnClick', () => {
+      it('hides on a mouse pointerdown at once and keeps hidden until the pointer leaves the element', () => {
+        vi.useFakeTimers()
+        const { g, header, background, tooltip } = setUpTriggers({ hideDelay: 300 }, { hideOnClick: true })
+
+        header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+        expect(isShown(tooltip)).toBe(true)
+
+        header.dispatchEvent(pointerEvent('pointerdown', { pointerType: 'mouse' }))
+        expect(isShown(tooltip)).toBe(false)
+
+        header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+        expect(isShown(tooltip)).toBe(false)
+
+        background.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+        header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+        expect(isShown(tooltip)).toBe(true)
+
+        header.dispatchEvent(pointerEvent('pointerdown', { pointerType: 'mouse' }))
+        g.dispatchEvent(pointerEvent('pointerleave', { pointerType: 'mouse' }))
+        header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+        expect(isShown(tooltip)).toBe(true)
+      })
+
+      it('shows the other triggers right after a click', () => {
+        const { header, paths, tooltip } = setUpTriggers({}, { hideOnClick: true })
+
+        header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+        header.dispatchEvent(pointerEvent('pointerdown', { pointerType: 'mouse' }))
+        paths[0].dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+        expect(isShown(tooltip)).toBe(true)
+        expect(tooltip.element.textContent).toBe('Segment A')
+      })
+
+      it('doesn\'t stop the propagation of the mouse pointerdown', () => {
+        const { g, header } = setUpTriggers({}, { hideOnClick: true })
+        const ancestorListener = vi.fn()
+        g.ownerSVGElement.addEventListener('pointerdown', ancestorListener)
+
+        header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+        header.dispatchEvent(pointerEvent('pointerdown', { pointerType: 'mouse' }))
+        expect(ancestorListener).toHaveBeenCalledTimes(1)
+      })
+
+      it('doesn\'t hide on a mouse pointerdown without `hideOnClick`', () => {
+        const { header, tooltip } = setUpTriggers()
+
+        header.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse' }))
+        header.dispatchEvent(pointerEvent('pointerdown', { pointerType: 'mouse' }))
+        expect(isShown(tooltip)).toBe(true)
+      })
+
+      it('doesn\'t change touch', () => {
+        const { header, tooltip } = setUpTriggers({}, { hideOnClick: true })
+
+        header.dispatchEvent(pointerEvent('pointerdown', { pointerType: 'touch' }))
+        expect(isShown(tooltip)).toBe(true)
+        expect(tooltip.element.textContent).toBe('Header H')
+      })
     })
   })
 
