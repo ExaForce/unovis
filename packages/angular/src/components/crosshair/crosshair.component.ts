@@ -102,6 +102,11 @@ export class VisCrosshairComponent<Datum> implements CrosshairConfigInterface<Da
    * Default: `false` */
   @Input() excludeFromDomainCalculation?: boolean
 
+  /** Bind the component to the container's secondary Y scale, which has its own domain but shares
+   * the primary scale's range. On an Axis component this also marks it as the secondary Y axis.
+   * Default: `undefined` */
+  @Input() useSecondaryYScale?: boolean
+
   /** Optional stroke color accessor function for crosshair circles. Default: `undefined` */
   @Input() strokeColor?: ColorAccessor<Datum>
 
@@ -174,6 +179,18 @@ export class VisCrosshairComponent<Datum> implements CrosshairConfigInterface<Da
    * Default: `undefined` */
   @Input() onCrosshairMove?: (x?: number | Date, datum?: Datum, datumIndex?: number, event?: MouseEvent | WheelEvent, seriesIndex?: number) => void
 
+  /** Callback function that is called on a click at a position where the crosshair can be shown:
+   * - `x` is the horizontal position of the click in the data space;
+   * - `datum` is the nearest datum to the click, the one the crosshair snaps to (`undefined` when `snapToData` is `false`);
+   * - `datumIndex` is the index of the nearest datum;
+   * - `event` is the click event;
+   * - `seriesIndex` is the series of the point under the pointer in the `CrosshairSnapMode.XY` mode (see `template`).
+   *
+   * It's called for a click anywhere in the plot area, including on the elements of other components (e.g. bars), in addition
+   * to their own click handlers. The position always comes from the click, even when `forceShowAt` is set.
+   * Default: `undefined` */
+  @Input() onCrosshairClick?: (x: number | Date, datum: Datum | undefined, datumIndex: number | undefined, event: MouseEvent, seriesIndex?: number) => void
+
   /** Force the crosshair to show at a specific position. Default: `undefined` */
   @Input() forceShowAt?: number | Date
 
@@ -214,8 +231,8 @@ export class VisCrosshairComponent<Datum> implements CrosshairConfigInterface<Da
   }
 
   private getConfig (): CrosshairConfigInterface<Datum> {
-    const { duration, events, attributes, x, y, id, color, colorKeys, xScale, yScale, excludeFromDomainCalculation, strokeColor, strokeWidth, circleRadius, showHorizontalLine, yStacked, baseline, tooltip, template, hideWhenFarFromPointer, hideWhenFarFromPointerDistance, snapToData, snapMode, getCircles, onCrosshairMove, forceShowAt, skipRangeCheck, visibilityThreshold, followTouchMove } = this
-    const config = { duration, events, attributes, x, y, id, color, colorKeys, xScale, yScale, excludeFromDomainCalculation, strokeColor, strokeWidth, circleRadius, showHorizontalLine, yStacked, baseline, tooltip, template, hideWhenFarFromPointer, hideWhenFarFromPointerDistance, snapToData, snapMode, getCircles, onCrosshairMove, forceShowAt, skipRangeCheck, visibilityThreshold, followTouchMove }
+    const { duration, events, attributes, x, y, id, color, colorKeys, xScale, yScale, excludeFromDomainCalculation, useSecondaryYScale, strokeColor, strokeWidth, circleRadius, showHorizontalLine, yStacked, baseline, tooltip, template, hideWhenFarFromPointer, hideWhenFarFromPointerDistance, snapToData, snapMode, getCircles, onCrosshairMove, onCrosshairClick, forceShowAt, skipRangeCheck, visibilityThreshold, followTouchMove } = this
+    const config = { duration, events, attributes, x, y, id, color, colorKeys, xScale, yScale, excludeFromDomainCalculation, useSecondaryYScale, strokeColor, strokeWidth, circleRadius, showHorizontalLine, yStacked, baseline, tooltip, template, hideWhenFarFromPointer, hideWhenFarFromPointerDistance, snapToData, snapMode, getCircles, onCrosshairMove, onCrosshairClick, forceShowAt, skipRangeCheck, visibilityThreshold, followTouchMove }
     const keys = Object.keys(config) as (keyof CrosshairConfigInterface<Datum>)[]
     keys.forEach(key => { if (config[key] === undefined) delete config[key] })
 

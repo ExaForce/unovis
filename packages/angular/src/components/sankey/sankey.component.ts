@@ -146,6 +146,15 @@ export class VisSankeyComponent<N extends SankeyInputNode, L extends SankeyInput
   /** Horizontal space between the nodes. Extended Sizing property only. Default: `150` */
   @Input() nodeHorizontalSpacing?: number
 
+  /** Set the horizontal space after every layer to what its widest label needs. `nodeHorizontalSpacing` becomes the lower limit
+   * of the space, and `labelMaxWidth` limits the label width. For the labels on the right of the nodes.
+   * Extended Sizing property only. Default: `false` */
+  @Input() nodeAdaptiveHorizontalSpacing?: boolean
+
+  /** Scale of the diagram size. Multiplies the node heights, `nodePadding` and the horizontal space between the nodes,
+   * and the text keeps its size. Extended Sizing property only. Default: `1` */
+  @Input() extendedSizeScale?: number
+
   /** Minimum node height. Extended Sizing property only. Default: `20` */
   @Input() nodeMinHeight?: number
 
@@ -219,7 +228,7 @@ export class VisSankeyComponent<N extends SankeyInputNode, L extends SankeyInput
   /** Label fit mode (wrap or trim). Default: `FitMode.Trim` * */
   @Input() labelFit?: FitMode
 
-  /** Maximum label with in pixels. Default: `70` */
+  /** Maximum label width in pixels at the zoom scale of 1. A horizontal zoom in scales it with the layers. Default: `70` */
   @Input() labelMaxWidth?: number
 
   /** Whether to take the available space for the label. This property is used only if `labelMaxWidth` is not provided. Default: `false` */
@@ -305,8 +314,8 @@ export class VisSankeyComponent<N extends SankeyInputNode, L extends SankeyInput
   }
 
   private getConfig (): SankeyConfigInterface<N, L> {
-    const { duration, events, attributes, id, heightNormalizationCoeff, zoomScale, zoomPan, enableZoom, zoomExtent, zoomMode, disableZoomModifierKeys, exitTransitionType, enterTransitionType, highlightSubtreeOnHover, highlightDuration, highlightDelay, iterations, nodeSort, linkSort, nodeWidth, nodeAlign, nodeHorizontalSpacing, nodeMinHeight, nodeMaxHeight, nodePadding, nodeAdaptivePadding, showSingleNode, nodeCursor, nodeIcon, nodeColor, nodePattern, nodeGradient, nodeFixedValue, nodeIconColor, linkColor, linkPattern, linkGradient, linkValue, linkCursor, label, subLabel, labelPosition, labelVerticalAlign, labelBackground, labelFit, labelMaxWidth, labelMaxWidthTakeAvailableSpace, labelMaxWidthTakeAvailableSpaceTolerance, labelExpandTrimmedOnHover, labelTrimMode, labelFontSize, labelTextSeparator, labelTextDecoration, labelForceWordBreak, labelColor, labelCursor, labelVisibility, subLabelFontSize, subLabelColor, subLabelPlacement, subLabelTextDecoration, subLabelToLabelInlineWidthRatio, onZoom, onLayoutCalculated, selectedNodeIds } = this
-    const config = { duration, events, attributes, id, heightNormalizationCoeff, zoomScale, zoomPan, enableZoom, zoomExtent, zoomMode, disableZoomModifierKeys, exitTransitionType, enterTransitionType, highlightSubtreeOnHover, highlightDuration, highlightDelay, iterations, nodeSort, linkSort, nodeWidth, nodeAlign, nodeHorizontalSpacing, nodeMinHeight, nodeMaxHeight, nodePadding, nodeAdaptivePadding, showSingleNode, nodeCursor, nodeIcon, nodeColor, nodePattern, nodeGradient, nodeFixedValue, nodeIconColor, linkColor, linkPattern, linkGradient, linkValue, linkCursor, label, subLabel, labelPosition, labelVerticalAlign, labelBackground, labelFit, labelMaxWidth, labelMaxWidthTakeAvailableSpace, labelMaxWidthTakeAvailableSpaceTolerance, labelExpandTrimmedOnHover, labelTrimMode, labelFontSize, labelTextSeparator, labelTextDecoration, labelForceWordBreak, labelColor, labelCursor, labelVisibility, subLabelFontSize, subLabelColor, subLabelPlacement, subLabelTextDecoration, subLabelToLabelInlineWidthRatio, onZoom, onLayoutCalculated, selectedNodeIds }
+    const { duration, events, attributes, id, heightNormalizationCoeff, zoomScale, zoomPan, enableZoom, zoomExtent, zoomMode, disableZoomModifierKeys, exitTransitionType, enterTransitionType, highlightSubtreeOnHover, highlightDuration, highlightDelay, iterations, nodeSort, linkSort, nodeWidth, nodeAlign, nodeHorizontalSpacing, nodeAdaptiveHorizontalSpacing, extendedSizeScale, nodeMinHeight, nodeMaxHeight, nodePadding, nodeAdaptivePadding, showSingleNode, nodeCursor, nodeIcon, nodeColor, nodePattern, nodeGradient, nodeFixedValue, nodeIconColor, linkColor, linkPattern, linkGradient, linkValue, linkCursor, label, subLabel, labelPosition, labelVerticalAlign, labelBackground, labelFit, labelMaxWidth, labelMaxWidthTakeAvailableSpace, labelMaxWidthTakeAvailableSpaceTolerance, labelExpandTrimmedOnHover, labelTrimMode, labelFontSize, labelTextSeparator, labelTextDecoration, labelForceWordBreak, labelColor, labelCursor, labelVisibility, subLabelFontSize, subLabelColor, subLabelPlacement, subLabelTextDecoration, subLabelToLabelInlineWidthRatio, onZoom, onLayoutCalculated, selectedNodeIds } = this
+    const config = { duration, events, attributes, id, heightNormalizationCoeff, zoomScale, zoomPan, enableZoom, zoomExtent, zoomMode, disableZoomModifierKeys, exitTransitionType, enterTransitionType, highlightSubtreeOnHover, highlightDuration, highlightDelay, iterations, nodeSort, linkSort, nodeWidth, nodeAlign, nodeHorizontalSpacing, nodeAdaptiveHorizontalSpacing, extendedSizeScale, nodeMinHeight, nodeMaxHeight, nodePadding, nodeAdaptivePadding, showSingleNode, nodeCursor, nodeIcon, nodeColor, nodePattern, nodeGradient, nodeFixedValue, nodeIconColor, linkColor, linkPattern, linkGradient, linkValue, linkCursor, label, subLabel, labelPosition, labelVerticalAlign, labelBackground, labelFit, labelMaxWidth, labelMaxWidthTakeAvailableSpace, labelMaxWidthTakeAvailableSpaceTolerance, labelExpandTrimmedOnHover, labelTrimMode, labelFontSize, labelTextSeparator, labelTextDecoration, labelForceWordBreak, labelColor, labelCursor, labelVisibility, subLabelFontSize, subLabelColor, subLabelPlacement, subLabelTextDecoration, subLabelToLabelInlineWidthRatio, onZoom, onLayoutCalculated, selectedNodeIds }
     const keys = Object.keys(config) as (keyof SankeyConfigInterface<N, L>)[]
     keys.forEach(key => { if (config[key] === undefined) delete config[key] })
 
