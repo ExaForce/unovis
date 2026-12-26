@@ -98,6 +98,20 @@ The `onCrosshairMove` callback receives the `PointerEvent` (or the `WheelEvent`)
 _Crosshair_ listens to `pointermove` and `pointerout` events of the chart, so if you trigger it programmatically (e.g. in tests),
 dispatch them instead of `mousemove` and `mouseout`, the same way as for the [Tooltip](/docs/components/Tooltip#pointer-events).
 
+## Click Events
+Use the `onCrosshairClick` callback to make the whole column under the _Crosshair_ clickable, e.g. when some of the bars are too small to click.
+It gets the same arguments as `onCrosshairMove`: the horizontal position of the click in the data space, the datum the _Crosshair_ snaps to there
+and its index, the `click` event, and the index of the series in the `CrosshairSnapMode.XY` mode.
+
+```ts
+const onCrosshairClick = (x: number | Date, datum: DataRecord | undefined, datumIndex: number | undefined) => {
+  if (datum) selectRecord(datum)
+}
+```
+
+The callback is called for a click anywhere in the plot area where the _Crosshair_ can be shown, including on the elements of other components.
+If a component has its own `click` handler in `events`, both will be called. To prevent that, call `event.stopPropagation()` in the component's handler.
+
 ## Horizontal Line
 Set `showHorizontalLine` to `true` to render a horizontal line in addition to the vertical crosshair.
 The line is placed at the Y value of the crosshair circle closest to the pointer (i.e. the snapped data point), or follows the pointer when there are no circles to snap to (for example, when `snapToData` is `false`).
