@@ -335,6 +335,22 @@
       }
     ]
   },
+  "beeswarm-scatter-plot": {
+    "title": "College majors: median salary by field",
+    "kicker": "American Community Survey · 2010–2012",
+    "subtitle": "Spread majors with close salaries apart within each row, with point size showing the number of graduates.",
+    "description": "The bundled FiveThirtyEight college-majors snapshot supplies major, category, graduate count, and median salary.",
+    "prompt": "Build a responsive chart using Unovis in {framework}. Plot medianSalary on the X axis against the major category on the Y axis, one row per category, using a Scatter component. Spread the points with close salaries apart within their row with spreadAxis and spreadMax so they don't overlap, scale the point diameter by total graduates, color by major category, and reveal the major, category, median salary and graduate count in a tooltip.\n\nData context: The bundled FiveThirtyEight college-majors snapshot supplies major, category, graduate count, and median salary.\nUse the matching framework package and the public Unovis API, support light and dark themes, and include the imports and data types needed to run the example. Keep page headings outside the chart implementation.\n\nReference: https://unovis.dev/gallery/view?example=beeswarm-scatter-plot\nExample source and bundled data: https://github.com/f5/unovis/tree/main/packages/shared/examples/beeswarm-scatter-plot\nData/source references: FiveThirtyEight — https://github.com/fivethirtyeight/data/tree/master/college-majors",
+    "legacyTitles": [
+      "Beeswarm Scatter Plot"
+    ],
+    "sources": [
+      {
+        "name": "FiveThirtyEight",
+        "url": "https://github.com/fivethirtyeight/data/tree/master/college-majors"
+      }
+    ]
+  },
   "airport-passenger-flows": {
     "title": "Where do passengers fly?",
     "kicker": "BTS T-100 · scheduled passenger segments · May 2014",

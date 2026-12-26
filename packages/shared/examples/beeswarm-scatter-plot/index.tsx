@@ -1,6 +1,7 @@
 /* eslint-disable import/no-unresolved, import/no-webpack-loader-syntax, @typescript-eslint/no-var-requires */
 import React from 'react'
 import type { Example } from '../types'
+import metadata from '../metadata.json'
 
 const pathname = 'beeswarm-scatter-plot'
 const example: Example = {
@@ -10,13 +11,7 @@ const example: Example = {
     return <Component />
   },
   pathname,
-  title: 'Beeswarm Scatter Plot',
-  description: <div>
-    A <i>Scatter</i> with <code>spreadAxis</code>: points with close salaries move apart within their row instead
-    of overlapping, and the size shows the number of graduates. Data from <a
-      href="https://github.com/fivethirtyeight/data/tree/master/college-majors" target="_blank">FiveThirtyEight</a>
-    {' '}(source: <em>American Community Survey 2010-2012</em>)
-  </div>,
+  ...metadata[pathname],
   codeReact: require(`!!raw-loader!./${pathname}.tsx`).default,
   codeSolid: require(`!!raw-loader!./${pathname}-solid.tsx`).default,
   codeTs: require(`!!raw-loader!./${pathname}.ts`).default,
