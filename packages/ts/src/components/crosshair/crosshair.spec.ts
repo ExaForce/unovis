@@ -179,6 +179,110 @@ describe('Crosshair pointer events (jsdom)', () => {
     })
   })
 
+  describe('click', () => {
+    function setUpClick (config: Partial<CrosshairConfigInterface<Datum>> = {}): CrosshairSetup & {
+      onCrosshairClick: ReturnType<typeof vi.fn>; click: (clientX: number, clientY: number) => MouseEvent;
+    } {
+      const setup = setUpCrosshair()
+      const onCrosshairClick = vi.fn()
+      setup.crosshair.setConfig({ ...setup.crosshair.config, onCrosshairClick, ...config })
+      const click = (clientX: number, clientY: number): MouseEvent => {
+        const e = new MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY })
+        setup.svg.dispatchEvent(e)
+        return e
+      }
+      return { ...setup, onCrosshairClick, click }
+    }
+
+    it('reports the nearest datum without a preceding pointermove or an animation frame', () => {
+      const { onCrosshairClick, click } = setUpClick()
+      const e = click(240, 150)
+      expect(onCrosshairClick.mock.calls).toEqual([[expect.closeTo(4.8), { x: 5, y: 5 }, 1, e, undefined]])
+      expect(e.defaultPrevented).toBe(false)
+    })
+
+    it('reports the position of the click after a touch has ended', () => {
+      const { svg, onCrosshairClick, click } = setUpClick()
+      svg.dispatchEvent(pointerEvent('pointerdown', { pointerType: 'touch', clientX: 20, clientY: 150 }))
+      svg.dispatchEvent(pointerEvent('pointerup', { pointerType: 'touch', clientX: 20, clientY: 150 }))
+      vi.advanceTimersToNextFrame()
+      const e = click(480, 150)
+      expect(onCrosshairClick.mock.calls).toEqual([[expect.closeTo(9.6), { x: 10, y: 10 }, 2, e, undefined]])
+    })
+
+    it('ignores a click outside of the plot area unless `skipRangeCheck` is `true`', () => {
+      const { crosshair, onCrosshairClick, click } = setUpClick()
+      click(510, 150)
+      click(240, 310)
+      expect(onCrosshairClick).not.toHaveBeenCalled()
+
+      crosshair.setConfig({ ...crosshair.config, skipRangeCheck: true })
+      const e = click(510, 150)
+      expect(onCrosshairClick.mock.calls).toEqual([[expect.closeTo(10.2), { x: 10, y: 10 }, 2, e, undefined]])
+    })
+
+    it('ignores a click far from the nearest datum unless `hideWhenFarFromPointer` is `false`', () => {
+      const { crosshair, onCrosshairClick, click } = setUpClick({ hideWhenFarFromPointerDistance: 50 })
+      click(200, 150)
+      expect(onCrosshairClick).not.toHaveBeenCalled()
+
+      const near = click(201, 150)
+      expect(onCrosshairClick.mock.calls).toEqual([[expect.closeTo(4.02), { x: 5, y: 5 }, 1, near, undefined]])
+
+      crosshair.setConfig({ ...crosshair.config, hideWhenFarFromPointer: false })
+      const far = click(200, 150)
+      expect(onCrosshairClick).toHaveBeenLastCalledWith(expect.closeTo(4), { x: 5, y: 5 }, 1, far, undefined)
+    })
+
+    it('reports only the position when `snapToData` is `false`', () => {
+      const { onCrosshairClick, click } = setUpClick({ snapToData: false })
+      const e = click(240, 150)
+      expect(onCrosshairClick.mock.calls).toEqual([[expect.closeTo(4.8), undefined, undefined, e, undefined]])
+    })
+
+    it('reports the datum at the click position when `forceShowAt` is set', () => {
+      const { onCrosshairClick, click } = setUpClick({ forceShowAt: 0 })
+      const e = click(480, 150)
+      expect(onCrosshairClick.mock.calls).toEqual([[expect.closeTo(9.6), { x: 10, y: 10 }, 2, e, undefined]])
+    })
+
+    it('does not show, hide or move the crosshair', () => {
+      const { svg, crosshair, onCrosshairMove, onCrosshairClick, click } = setUpClick()
+      click(240, 150)
+      vi.advanceTimersToNextFrame()
+      expect(isShown(crosshair)).toBe(false)
+      expect(onCrosshairMove).not.toHaveBeenCalled()
+
+      svg.dispatchEvent(pointerEvent('pointermove', { pointerType: 'mouse', clientX: 240, clientY: 150 }))
+      vi.advanceTimersToNextFrame()
+      click(480, 150)
+      vi.advanceTimersToNextFrame()
+      expect(isShown(crosshair)).toBe(true)
+      expect(crosshair.line.attr('x1')).toBe('250')
+      expect(onCrosshairMove).toHaveBeenCalledTimes(1)
+      expect(onCrosshairClick).toHaveBeenCalledTimes(2)
+    })
+
+    it('is called for a click on another element of the chart, unless its handler stops the propagation', () => {
+      const { svg, onCrosshairClick } = setUpClick()
+      const bar = svg.appendChild(document.createElementNS(SVG_NS, 'path'))
+      const e = new MouseEvent('click', { bubbles: true, clientX: 240, clientY: 150 })
+      bar.dispatchEvent(e)
+      expect(onCrosshairClick.mock.calls).toEqual([[expect.closeTo(4.8), { x: 5, y: 5 }, 1, e, undefined]])
+
+      bar.addEventListener('click', event => event.stopPropagation())
+      bar.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 240, clientY: 150 }))
+      expect(onCrosshairClick).toHaveBeenCalledTimes(1)
+    })
+
+    it('is not called after `destroy`', () => {
+      const { crosshair, onCrosshairClick, click } = setUpClick()
+      crosshair.destroy()
+      click(240, 150)
+      expect(onCrosshairClick).not.toHaveBeenCalled()
+    })
+  })
+
   describe('with XYContainer', () => {
     it('lets the finger drag the Crosshair by setting `touch-action` on the container, unless `followTouchMove` is `false`', () => {
       const element = document.createElement('div')
@@ -450,6 +554,15 @@ describe('Crosshair over grouped bars', () => {
     expect(onCrosshairMove.mock.lastCall[4]).toBe(2)
   })
 
+  it('reports the series of the bar under the pointer on click', () => {
+    const onCrosshairClick = vi.fn()
+    const { svg, bars, rendered } = renderGroupedBars(CrosshairSnapMode.XY, [0, 3], { onCrosshairClick })
+    const bar = rendered.find(b => b.index === 0 && b.seriesIndex === 2)
+    const e = new MouseEvent('click', { bubbles: true, clientX: bar.x, clientY: bar.top })
+    svg.dispatchEvent(e)
+    expect(onCrosshairClick.mock.calls).toEqual([[expect.closeTo(bars.xScale.invert(bar.x) as number), { x: 1, a: 30, b: 60, c: 10 }, 0, e, 2]])
+  })
+
   it('snaps to the bar under the pointer even far from its end', () => {
     const { svg, bars, crosshair, rendered, onCrosshairMove } = renderGroupedBars(CrosshairSnapMode.XY)
     const bar = rendered.find(b => b.index === 0 && b.seriesIndex === 1)
@@ -561,6 +674,15 @@ describe('Crosshair over stacked bars', () => {
     expect(pointAt(svg, onCrosshairMove, bars.xScale(2), nearBase)).toEqual([1, undefined])
     expect(isShown(crosshair as unknown as Crosshair<Datum>)).toBe(true)
     expect(crosshair.g.selectAll('circle').size()).toBe(3)
+  })
+
+  it('reports the whole column on click', () => {
+    const { svg, bars, crosshair } = renderStackedBars()
+    const onCrosshairClick = vi.fn()
+    crosshair.setConfig({ ...crosshair.config, onCrosshairClick })
+    const e = new MouseEvent('click', { bubbles: true, clientX: bars.xScale(1), clientY: bars.yScale(140) })
+    svg.dispatchEvent(e)
+    expect(onCrosshairClick.mock.calls).toEqual([[expect.closeTo(1), { x: 1, a: 10, b: 10, c: 10 }, 0, e, undefined]])
   })
 
   it('picks the column the pointer is in, even right next to the top of a taller one', () => {

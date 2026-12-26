@@ -78,6 +78,17 @@ export interface CrosshairConfigInterface<Datum> extends WithOptional<XYComponen
    * When the pointer goes out of the container, a touch ends and on wheel events, all the arguments are `undefined` except for `event`.
    * Default: `undefined` */
   onCrosshairMove?: (x?: number | Date, datum?: Datum, datumIndex?: number, event?: MouseEvent | WheelEvent, seriesIndex?: number) => void;
+  /** Callback function that is called on a click at a position where the crosshair can be shown:
+   * - `x` is the horizontal position of the click in the data space;
+   * - `datum` is the nearest datum to the click, the one the crosshair snaps to (`undefined` when `snapToData` is `false`);
+   * - `datumIndex` is the index of the nearest datum;
+   * - `event` is the click event;
+   * - `seriesIndex` is the series of the point under the pointer in the `CrosshairSnapMode.XY` mode (see `template`).
+   *
+   * It's called for a click anywhere in the plot area, including on the elements of other components (e.g. bars), in addition
+   * to their own click handlers. The position always comes from the click, even when `forceShowAt` is set.
+   * Default: `undefined` */
+  onCrosshairClick?: (x: number | Date, datum: Datum | undefined, datumIndex: number | undefined, event: MouseEvent, seriesIndex?: number) => void;
   /** Force the crosshair to show at a specific position. Default: `undefined` */
   forceShowAt?: number | Date;
   /** Skip range checks for crosshair visibility. When true, crosshair will show regardless of position within chart bounds. Default: `false`
@@ -115,6 +126,7 @@ export const CrosshairDefaultConfig: CrosshairConfigInterface<unknown> = {
   circleRadius: 4,
   showHorizontalLine: false,
   onCrosshairMove: undefined,
+  onCrosshairClick: undefined,
   forceShowAt: undefined,
   skipRangeCheck: false,
   visibilityThreshold: 0.35,
