@@ -146,6 +146,79 @@ export class Crosshair<Datum> extends XYComponentCore<Datum, CrosshairConfigInte
     // A touch shows the crosshair only while the finger is down
     this.container.on('pointerdown.crosshair', this._onPointerDown.bind(this))
     this.container.on('pointerup.crosshair pointercancel.crosshair', this._onPointerUp.bind(this))
+    this.container.on('click.crosshair', this._onClick.bind(this))
+  }
+
+  /** Finds the datum to snap to at `xPx` and whether the crosshair should be shown there.
+   * `xPx` differs from `pointerX` only when it comes from `forceShowAt` */
+  private _snap (xPx: number, [pointerX, pointerY]: [number, number], isForceShowAtDefined: boolean): {
+    nearestDatum: Datum | undefined;
+    nearestDatumIndex: number | undefined;
+    nearestSeriesIndex: number | undefined;
+    xClamped: number;
+    shouldShow: boolean;
+  } {
+    const { config, datamodel } = this
+
+    // If `snapToData` is `true`, we need to find the nearest datum to the crosshair
+    // It can be from a mouse interaction or from a `forceShowAt` setting
+    let nearestDatum: Datum | undefined
+    let nearestDatumIndex: number | undefined
+    // Squared pixel distance from the pointer to the snapped datum (only set in `CrosshairSnapMode.XY` mode).
+    // Feeds the `nearestDistance` calculation below.
+    let nearestDistanceSq: number | undefined
+    let nearestSeriesIndex: number | undefined
+    if (config.snapToData) {
+      // In `CrosshairSnapMode.XY` mode we snap to the data point closest to the pointer in both X and Y (pixel space).
+      // This requires a real pointer position, so we fall back to X-only snapping when `forceShowAt` is set
+      // or there's no pointer Y available yet.
+      const useXYMode = config.snapMode === CrosshairSnapMode.XY && !isForceShowAtDefined && pointerY !== undefined
+      if (useXYMode) {
+        const pointOffset = this.pointOffset
+        const stackedCount = this.accessors.yStacked?.length ?? 0
+        const getSnapOffset = (index: number, seriesIndex: number): { offset: [number, number]; direction?: SnapDirection } | undefined => {
+          if (seriesIndex < stackedCount) return { offset: [0, 0], direction: SnapDirection.X }
+          const offset = pointOffset?.(index, seriesIndex)
+          return offset && { offset: offset.circle, direction: offset.direction }
+        }
+        const nearest = getNearest2D(
+          datamodel.data, [pointerX, pointerY], this.xScale, this.yScale,
+          this.accessors.x, this.accessors.y, this.accessors.yStacked, this.accessors.baseline, getSnapOffset
+        )
+        if (nearest) {
+          nearestDatum = nearest.datum
+          nearestDatumIndex = nearest.index
+          nearestDistanceSq = nearest.distanceSq
+          nearestSeriesIndex = nearest.seriesIndex < stackedCount ? undefined : nearest.seriesIndex
+        }
+      } else {
+        nearestDatumIndex = this._getNearestDatumIndex(this.xScale.invert(xPx) as number)
+        nearestDatum = nearestDatumIndex === undefined ? undefined : datamodel.data[nearestDatumIndex]
+      }
+    }
+
+    const xRange = this.xScale.range()
+    const xClamped = config.snapToData && nearestDatum
+      ? clamp(Math.round(this.xScale(getNumber(nearestDatum, this.accessors.x, nearestDatumIndex))), 0, this._width)
+      : clamp(xPx, 0, this._width)
+
+    const isWithinX = isForceShowAtDefined
+      ? (xPx >= Math.min(xRange[0], xRange[1])) && (xPx <= Math.max(xRange[0], xRange[1]))
+      : (xPx >= 0) && (xPx <= this._width)
+    const isWithinY = (pointerY >= 0) && (pointerY <= this._height)
+    let shouldShow = config.skipRangeCheck ? !!pointerX : (pointerX ? isWithinX && isWithinY : isWithinX)
+
+    // Distance in pixels between the pointer and the snapped datum: the full 2D distance in
+    // `CrosshairSnapMode.XY` mode (so a point that's close in X but far in Y still counts as far),
+    // or the horizontal distance to the crosshair line otherwise
+    const nearestDistance = nearestDistanceSq !== undefined ? Math.sqrt(nearestDistanceSq) : Math.abs(xClamped - (+xPx))
+
+    // If the crosshair is far from the mouse pointer (usually when `snapToData` is `true` and data resolution is low), hide it
+    if (config.hideWhenFarFromPointer && (nearestDistance >= config.hideWhenFarFromPointerDistance)) {
+      shouldShow = false
+    }
+
+    return { nearestDatum, nearestDatumIndex, nearestSeriesIndex, xClamped, shouldShow }
   }
 
   setData (data: Datum[]): void {
@@ -200,14 +273,6 @@ export class Crosshair<Datum> extends XYComponentCore<Datum, CrosshairConfigInte
 
     const leftNearestDatumIndex = this._getNearestDatumIndex(xValue, FindNearestDirection.Left)
 
-    // If `snapToData` is `true`, we need to find the nearest datum to the crosshair
-    // It can be from a mouse interaction or from a `forceShowAt` setting
-    let nearestDatum: Datum | undefined
-    let nearestDatumIndex: number | undefined
-    // Squared pixel distance from the pointer to the snapped datum (only set in `CrosshairSnapMode.XY` mode).
-    // Feeds the `nearestDistance` calculation below.
-    let nearestDistanceSq: number | undefined
-    let nearestSeriesIndex: number | undefined
     if (config.snapToData) {
       if (!this.accessors.y && !this.accessors.yStacked && datamodel.data?.length) {
         console.warn('Unovis | Crosshair: Y accessors have not been configured. Please check if they\'re present in the configuration object')
@@ -218,57 +283,11 @@ export class Crosshair<Datum> extends XYComponentCore<Datum, CrosshairConfigInte
       if (!datamodel.data?.length && this._mouseEvent) {
         console.warn('Unovis | Crosshair: No data to snap to. Make sure the data has been passed to the container or to the crosshair itself')
       }
-
-      // In `CrosshairSnapMode.XY` mode we snap to the data point closest to the pointer in both X and Y (pixel space).
-      // This requires a real pointer position, so we fall back to X-only snapping when `forceShowAt` is set
-      // or there's no pointer Y available yet.
-      const useXYMode = config.snapMode === CrosshairSnapMode.XY && !isForceShowAtDefined && this._yPx !== undefined
-      if (useXYMode) {
-        const pointOffset = this.pointOffset
-        const stackedCount = this.accessors.yStacked?.length ?? 0
-        const getSnapOffset = (index: number, seriesIndex: number): { offset: [number, number]; direction?: SnapDirection } | undefined => {
-          if (seriesIndex < stackedCount) return { offset: [0, 0], direction: SnapDirection.X }
-          const offset = pointOffset?.(index, seriesIndex)
-          return offset && { offset: offset.circle, direction: offset.direction }
-        }
-        const nearest = getNearest2D(
-          datamodel.data, [this._xPx, this._yPx], this.xScale, this.yScale,
-          this.accessors.x, this.accessors.y, this.accessors.yStacked, this.accessors.baseline, getSnapOffset
-        )
-        if (nearest) {
-          nearestDatum = nearest.datum
-          nearestDatumIndex = nearest.index
-          nearestDistanceSq = nearest.distanceSq
-          nearestSeriesIndex = nearest.seriesIndex < stackedCount ? undefined : nearest.seriesIndex
-        }
-      } else {
-        nearestDatumIndex = this._getNearestDatumIndex(xValue)
-        nearestDatum = nearestDatumIndex === undefined ? undefined : datamodel.data[nearestDatumIndex]
-      }
     }
 
-    const xRange = this.xScale.range()
-    const xClamped = config.snapToData && nearestDatum
-      ? clamp(Math.round(this.xScale(getNumber(nearestDatum, this.accessors.x, nearestDatumIndex))), 0, this._width)
-      : clamp(xPx, 0, this._width)
+    const { nearestDatum, nearestDatumIndex, nearestSeriesIndex, xClamped, shouldShow } = this._snap(xPx, [this._xPx, this._yPx], isForceShowAtDefined)
     const lines = nearestSeriesIndex !== undefined ? this.pointOffset?.(nearestDatumIndex, nearestSeriesIndex)?.lines : undefined
     const lineX = lines ? clamp(Math.round(xClamped + lines[0]), 0, this._width) : xClamped
-
-    const isWithinX = isForceShowAtDefined
-      ? (xPx >= Math.min(xRange[0], xRange[1])) && (xPx <= Math.max(xRange[0], xRange[1]))
-      : (xPx >= 0) && (xPx <= this._width)
-    const isWithinY = (this._yPx >= 0) && (this._yPx <= this._height)
-    let shouldShow = config.skipRangeCheck ? !!this._xPx : (this._xPx ? isWithinX && isWithinY : isWithinX)
-
-    // Distance in pixels between the pointer and the snapped datum: the full 2D distance in
-    // `CrosshairSnapMode.XY` mode (so a point that's close in X but far in Y still counts as far),
-    // or the horizontal distance to the crosshair line otherwise
-    const nearestDistance = nearestDistanceSq !== undefined ? Math.sqrt(nearestDistanceSq) : Math.abs(xClamped - (+xPx))
-
-    // If the crosshair is far from the mouse pointer (usually when `snapToData` is `true` and data resolution is low), hide it
-    if (config.hideWhenFarFromPointer && (nearestDistance >= config.hideWhenFarFromPointerDistance)) {
-      shouldShow = false
-    }
 
     const tooltip = config.tooltip ?? this.tooltip
     if (shouldShow && tooltip && this._isContainerInViewport()) {
@@ -423,6 +442,16 @@ export class Crosshair<Datum> extends XYComponentCore<Datum, CrosshairConfigInte
 
   _onWheel (event: WheelEvent): void {
     this.hide(event)
+  }
+
+  _onClick (event: MouseEvent): void {
+    const { config, element } = this
+    if (!config.onCrosshairClick) return
+
+    // The stored pointer position can't be used here: on touch, `pointerup` schedules its reset right before `click`
+    const [x, y] = pointer(event, element)
+    const { nearestDatum, nearestDatumIndex, nearestSeriesIndex, shouldShow } = this._snap(x, [x, y], false)
+    if (shouldShow) config.onCrosshairClick(this.xScale.invert(x), nearestDatum, nearestDatumIndex, event, nearestSeriesIndex)
   }
 
   protected _onDestroy (): void {
