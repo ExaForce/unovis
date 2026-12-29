@@ -93,7 +93,7 @@ You can change the size of your _Donut_ with the following properties:
 <InputWrapper {...donutProps()} property="radius" defaultValue={50} inputType="range" inputProps={{ min: 1, max: 100}}/>
 
 ### Arc Width
-`arcWidth` defines the width of the circle's outer ring in pixels.
+`arcWidth` defines the width of the circle's outer ring in pixels. It also accepts a function that takes the outer radius and returns the width, so the ring can scale with the chart.
 <InputWrapper {...donutProps()} property="arcWidth" defaultValue={50} inputType="range"/>
 
 <br/>
