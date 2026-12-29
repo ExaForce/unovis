@@ -38,6 +38,16 @@ function getArcFill<Datum> (
   })
 }
 
+function getArcAnimState<Datum> (d: DonutArcDatum<Datum>): DonutArcAnimState {
+  return {
+    startAngle: d.startAngle,
+    endAngle: d.endAngle,
+    innerRadius: d.innerRadius,
+    outerRadius: d.outerRadius,
+    padAngle: d.padAngle,
+  }
+}
+
 export function createArc<Datum> (
   selection: Selection<SVGPathElement, DonutArcDatum<Datum>, SVGGElement, unknown>,
   config: DonutConfigInterface<Datum>
@@ -80,14 +90,7 @@ export function updateArc<Datum> (
 
     transition.attrTween('d', (d, i, els) => {
       const arcNode: ArcNode = els[i]
-      const nextAnimState: DonutArcAnimState = {
-        startAngle: d.startAngle,
-        endAngle: d.endAngle,
-        innerRadius: d.innerRadius,
-        outerRadius: d.outerRadius,
-        padAngle: d.padAngle,
-      }
-      const datum = interpolate(arcNode._animState, nextAnimState)
+      const datum = interpolate(arcNode._animState, getArcAnimState(d))
 
       return (t: number): string => {
         arcNode._animState = datum(t)
@@ -96,8 +99,10 @@ export function updateArc<Datum> (
     })
   } else {
     selection
+      .interrupt()
       .attr('d', arcGen)
       .style('opacity', setOpacity)
+      .each((d, i, els) => { (els[i] as ArcNode)._animState = getArcAnimState(d) })
   }
 }
 
