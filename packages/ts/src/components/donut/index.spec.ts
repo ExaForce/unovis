@@ -4,10 +4,13 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { DonutConfigInterface } from './config'
 
 // Local Types
-import { DonutIconDatum } from './types'
+import { DonutArcDatum, DonutIconDatum } from './types'
 
 // Local Utils
 import { getArcBisectorClearance } from './utils'
+
+// Modules
+import { ArcNode } from './modules/arc'
 
 // Component
 import { Donut } from './index'
@@ -138,5 +141,38 @@ describe('Donut icons', () => {
     const use = donut.iconGroup.select<SVGUseElement>('use').node()
     expect(use.getAttributeNames().sort()).toEqual(['height', 'href', 'width', 'x', 'y'])
     expect(use.getAttribute('href')).toBe('#heart" onload="alert(1)')
+  })
+})
+
+describe('Donut arc width', () => {
+  let donut: Donut<number>
+
+  function render (width: number, height: number): void {
+    donut.setData([1, 1])
+    donut.setSize(width, height, width, height)
+    donut.render(0)
+  }
+
+  function getInnerRadii (): number[] {
+    return donut.arcGroup.selectAll<SVGPathElement, DonutArcDatum<number>>(`.${Donut.selectors.segment}`).nodes()
+      .map(node => (node as ArcNode)._animState.innerRadius)
+  }
+
+  afterEach(() => {
+    donut.g.selectAll('*').interrupt()
+    donut.destroy()
+  })
+
+  it('takes the outer radius in a function and follows a resize without a config change', () => {
+    const arcWidth = vi.fn((outerRadius: number) => outerRadius / 4)
+    donut = new Donut<number>({ value: d => d, arcWidth })
+
+    render(200, 200)
+    expect(arcWidth).toHaveBeenLastCalledWith(100)
+    expect(getInnerRadii()).toEqual([75, 75])
+
+    render(120, 160)
+    expect(arcWidth).toHaveBeenLastCalledWith(60)
+    expect(getInnerRadii()).toEqual([45, 45])
   })
 })

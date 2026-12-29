@@ -9,7 +9,7 @@ import { SeriesDataModel } from '@/data-models/series'
 
 // Utils
 import { smartTransition } from '@/utils/d3'
-import { isNumber, clamp, getNumber, getString } from '@/utils/data'
+import { isNumber, isFunction, clamp, getNumber, getString } from '@/utils/data'
 import { wrapSVGText } from '@/utils/text'
 
 // Types
@@ -114,7 +114,8 @@ export class Donut<Datum> extends ComponentCore<Datum[], DonutConfigInterface<Da
     const height = this._height * (isVerticalHalfDonut ? 2 : 1)
 
     const outerRadius = config.radius || Math.min(width - bleed.left - bleed.right, height - bleed.top - bleed.bottom) / 2
-    const innerRadius = config.arcWidth === 0 ? 0 : clamp(outerRadius - config.arcWidth, 0, outerRadius - 1)
+    const arcWidth = isFunction(config.arcWidth) ? config.arcWidth(outerRadius) : config.arcWidth
+    const innerRadius = arcWidth === 0 ? 0 : clamp(outerRadius - arcWidth, 0, outerRadius - 1)
 
     const translateY = this._height / 2 + (isHalfDonutTop ? outerRadius / 2 : isHalfDonutBottom ? -outerRadius / 2 : 0)
     const translateX = this._width / 2 + (isHalfDonutLeft ? outerRadius / 2 : isHalfDonutRight ? -outerRadius / 2 : 0)

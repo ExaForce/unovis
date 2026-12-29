@@ -46,8 +46,9 @@ export interface DonutConfigInterface<Datum> extends ComponentConfigInterface {
   gradient?: GenericAccessor<Gradient | boolean, Datum>;
   /** Explicitly set the donut outer radius. Default: `undefined` */
   radius?: number;
-  /** Arc width in pixels. Set to `0` if you want to have a pie chart. Default: `20` */
-  arcWidth?: number;
+  /** Arc width in pixels, or a function that takes the outer radius and returns the arc width.
+   * Set to `0` if you want to have a pie chart. Default: `20` */
+  arcWidth?: number | ((outerRadius: number) => number);
   /** Central label accessor function or text. Default: `undefined` */
   centralLabel?: string;
   /** Central sub-label accessor function or text. Default: `undefined` */
