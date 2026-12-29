@@ -117,8 +117,9 @@ export class VisDonutComponent<Datum> implements DonutConfigInterface<Datum>, Af
   /** Explicitly set the donut outer radius. Default: `undefined` */
   @Input() radius?: number
 
-  /** Arc width in pixels. Set to `0` if you want to have a pie chart. Default: `20` */
-  @Input() arcWidth?: number
+  /** Arc width in pixels, or a function that takes the outer radius and returns the arc width.
+   * Set to `0` if you want to have a pie chart. Default: `20` */
+  @Input() arcWidth?: number | ((outerRadius: number) => number)
 
   /** Central label accessor function or text. Default: `undefined` */
   @Input() centralLabel?: string
