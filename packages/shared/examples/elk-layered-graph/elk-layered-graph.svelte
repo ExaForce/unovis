@@ -1,6 +1,7 @@
 <script lang="ts">
   import { VisSingleContainer, VisGraph } from '@unovis/svelte'
   import { GraphLayoutType, GraphNodeShape } from '@unovis/ts'
+  import { getElkWorkerBlobEngine } from '@unovis/ts/elk-engine-worker-blob'
   import type { NodeDatum, LinkDatum } from './data'
   import { data, panels } from './data'
 
@@ -28,6 +29,7 @@
       {nodeStrokeWidth}
       {nodeLabel}
       {layoutType}
+      layoutElkEngine={getElkWorkerBlobEngine}
       {layoutElkNodeGroups}
       {layoutElkSettings}
       {panels}

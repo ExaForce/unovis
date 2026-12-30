@@ -1,4 +1,5 @@
 import { SingleContainer, Graph, GraphLayoutType, GraphNodeShape } from '@unovis/ts'
+import { getElkWorkerBlobEngine } from '@unovis/ts/elk-engine-worker-blob'
 import { data, NodeDatum, LinkDatum, panels } from './data'
 import './styles.css'
 
@@ -18,6 +19,7 @@ const chart = new SingleContainer(container, {
     nodeStrokeWidth: 1.5,
     nodeLabel: (n: NodeDatum) => n.id,
     layoutType: GraphLayoutType.Elk,
+    layoutElkEngine: getElkWorkerBlobEngine,
     layoutElkSettings: layoutElkSettings,
     layoutElkNodeGroups: [
       (d: NodeDatum): string | null => d.group ?? null,

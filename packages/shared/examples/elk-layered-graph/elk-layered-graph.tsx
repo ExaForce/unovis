@@ -2,6 +2,7 @@
 import React, { useCallback, useMemo } from 'react'
 import { VisSingleContainer, VisGraph } from '@unovis/react'
 import { GraphLayoutType, GraphNodeShape } from '@unovis/ts'
+import { getElkWorkerBlobEngine } from '@unovis/ts/elk-engine-worker-blob'
 
 import { data, NodeDatum, LinkDatum, panels } from './data'
 
@@ -23,6 +24,7 @@ export default function ForceLayoutGraph (): JSX.Element {
           nodeStrokeWidth={1.5}
           nodeLabel={useCallback((n: NodeDatum) => n.id, [])}
           layoutType={GraphLayoutType.Elk}
+          layoutElkEngine={getElkWorkerBlobEngine}
           layoutElkNodeGroups={useMemo(() => [
             (d: NodeDatum): string | null => d.group ?? null,
             (d: NodeDatum): string | null => d.subGroup ?? null,

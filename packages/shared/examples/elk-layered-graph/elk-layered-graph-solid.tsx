@@ -1,5 +1,6 @@
 import { JSX } from 'solid-js'
 import { GraphLayoutType, GraphNodeShape } from '@unovis/ts'
+import { getElkWorkerBlobEngine } from '@unovis/ts/elk-engine-worker-blob'
 import { VisGraph, VisSingleContainer } from '@unovis/solid'
 
 import './styles.css'
@@ -31,6 +32,7 @@ const ElkLayerdGraph = (): JSX.Element => {
           nodeStrokeWidth={nodeStrokeWidth}
           nodeLabel={nodeLabel}
           layoutType={layoutType}
+          layoutElkEngine={getElkWorkerBlobEngine}
           layoutElkNodeGroups={layoutElkNodeGroups}
           layoutElkSettings={layoutElkSettings}
           panels={panels}

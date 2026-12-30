@@ -1,5 +1,6 @@
 import { Component } from '@angular/core'
 import { GraphLayoutType, GraphNodeShape } from '@unovis/ts'
+import { getElkWorkerBlobEngine } from '@unovis/ts/elk-engine-worker-blob'
 
 import { data, NodeDatum, panels } from './data'
 
@@ -12,6 +13,7 @@ import { data, NodeDatum, panels } from './data'
 export class ElkLayeredGraphComponent {
   data = data
   layoutType = GraphLayoutType.Elk
+  layoutElkEngine = getElkWorkerBlobEngine
 
   nodeShape = GraphNodeShape.Square
   nodeStrokeWidth = 1.5

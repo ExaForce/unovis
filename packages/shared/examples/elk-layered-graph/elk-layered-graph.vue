@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { VisSingleContainer, VisGraph } from '@unovis/vue'
 import { GraphLayoutType, GraphNodeShape } from '@unovis/ts'
+import { getElkWorkerBlobEngine } from '@unovis/ts/elk-engine-worker-blob'
 import { data, NodeDatum, LinkDatum, panels } from './data'
 
 const layoutElkSettings = {
@@ -28,6 +29,7 @@ const layoutElkNodeGroups = [
         nodeStrokeWidth,
         nodeLabel,
         layoutType,
+        layoutElkEngine: getElkWorkerBlobEngine,
         layoutElkNodeGroups,
         layoutElkSettings,
         panels
