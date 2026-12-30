@@ -4,6 +4,7 @@
  * headless.ts; this module only knows how to turn a spec into components.
  */
 import { renderToSvg } from '@unovis/ssr'
+import { getElkEngine } from '@unovis/ts/elk-engine.js'
 import type { RenderResult } from '@unovis/ssr'
 import { materializeChart, ChartInputError, ASYNC_COMPONENTS } from './materialize.js'
 import type { ChartSpec, ComponentSpec } from './spec.js'
@@ -50,8 +51,14 @@ export async function resolveMapMarkers (components: ComponentSpec[]): Promise<C
   }))
 }
 
+/** Graph takes the ELK engine from its config, and a function can't live in the JSON spec */
+function addElkEngine (component: ComponentSpec): ComponentSpec {
+  if (component.type !== 'Graph' || component.config.layoutType !== 'elk') return component
+  return { ...component, config: { ...component.config, layoutElkEngine: getElkEngine } }
+}
+
 export async function renderChart (spec: ChartSpec, options: RenderOptions = {}): Promise<RenderResult> {
-  const components = await resolveMapMarkers(spec.components)
+  const components = (await resolveMapMarkers(spec.components)).map(addElkEngine)
   const needsAsyncLayout = components.some(c => ASYNC_COMPONENTS.has(c.type))
 
   return renderToSvg({

@@ -84,9 +84,9 @@ and all four work in static output *and* interactive output.
 components: [{ type: 'Graph', config: { layoutType: 'elk', layoutElkSettings: { 'elk.algorithm': 'layered' } } }]
 ```
 
-…but it isn't a tool option, because elkjs is a 1.4MB engine loaded through a
-dynamic import that the single-file widget bundle would have to inline. Offering
-it would mean `outputType: "html"` silently producing a broken chart.
+…but it isn't a tool option, because elkjs is a 1.4MB engine that the
+single-file widget bundle would have to inline. The widget doesn't have it, so
+the same spec in interactive output falls back to the circular layout.
 
 > Dagre required `@unovis/graphlibrary` ≥ 2.2.0-3 and
 > `@unovis/dagre-layout` ≥ 0.8.8-3. Earlier releases shipped extensionless ESM

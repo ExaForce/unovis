@@ -18,9 +18,9 @@ mkdirSync(dirname(outfile), { recursive: true })
 
 // Excluded from the bundle:
 //  - leaflet/maplibre-gl/three: only used by the map components charts never render
-//  - elkjs: a 1.4MB layout engine behind a dynamic import that an IIFE bundle
-//    would inline. ELK works for static rendering via a hand-written spec, so
-//    it is deliberately absent from the tool's layout options.
+//  - elkjs: a 1.4MB layout engine that Graph only gets from `@unovis/ts/elk-engine`.
+//    The Node renderer passes it, so ELK works for static rendering via a
+//    hand-written spec, but it is deliberately absent from the tool's layout options.
 // dagre (with graphlibrary) is bundled — it costs ~80kB and keeps every layout
 // the tools expose working in interactive output too.
 const stubbed = ['leaflet', 'maplibre-gl', 'three', 'elkjs']

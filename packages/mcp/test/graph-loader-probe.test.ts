@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { renderChart } from '../src/render/renderer.js'
 
 describe('async component rendering', () => {
-  it.each(['force', 'circular', 'concentric', 'dagre'])('renders a %s-layout graph to completion', async (layoutType) => {
+  it.each(['force', 'circular', 'concentric', 'dagre', 'elk'])('renders a %s-layout graph to completion', async (layoutType) => {
     const g = await renderChart({
       container: 'single',
       width: 500,
