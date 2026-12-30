@@ -2,6 +2,7 @@
 import React from 'react'
 import { VisGraph, VisSingleContainer } from '@unovis/react'
 import { GraphElkLayoutSettings, GraphNodeShape } from '@unovis/ts'
+import { getElkEngine } from '@unovis/ts/elk-engine'
 import { ExampleViewerDurationProps } from '@src/components/ExampleViewer/index'
 import { usePlayback, PlaybackControl } from '@src/components/PlaybackControl'
 
@@ -59,6 +60,7 @@ export const component = (props: ExampleViewerDurationProps): React.ReactNode =>
           nodeShape={GraphNodeShape.Square}
           nodeStrokeWidth={1.5}
           layoutType="elk"
+          layoutElkEngine={getElkEngine}
           linkFlow={linkFlow}
           layoutElkNodeGroups={[
             (d: NodeDatum) => d.group ?? null,

@@ -5,6 +5,7 @@ import { randomNumberGenerator } from '@src/utils/data'
 import { usePlayback, PlaybackControl } from '@src/components/PlaybackControl'
 import { VisSingleContainer, VisGraph } from '@unovis/react'
 import { GraphLayoutType } from '@unovis/ts'
+import { getElkEngine } from '@unovis/ts/elk-engine'
 
 export const title = 'Graph: Link Flow Speed'
 export const subTitle = 'Testing smooth speed transitions'
@@ -130,6 +131,7 @@ export const component = (): React.ReactNode => {
       >
         <VisGraph<NodeDatum, LinkDatum>
           layoutType={GraphLayoutType.Elk}
+          layoutElkEngine={getElkEngine}
           nodeLabel={d => d.label}
           nodeSize={40}
           linkFlow={showFlow && playing}

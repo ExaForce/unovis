@@ -115,6 +115,11 @@ module.exports = {
       /^virtual:maplibre-worker-source$/,
       path.resolve(__dirname, '../ts/dist/maplibre-worker-source.js')
     ),
+    // The same for the elkjs worker source (see `packages/ts/vite-plugin-elk-worker-source.ts`)
+    new NormalModuleReplacementPlugin(
+      /^virtual:elk-worker-source$/,
+      path.resolve(__dirname, '../ts/dist/elk-worker-source.js')
+    ),
     // `getMaplibreWorkerFileUrl` references the same-origin worker file via `new URL('./maplibre-gl-worker.js', import.meta.url)`.
     //   The file only exists in the core's `dist` (emitted by the Vite build), not next to the sources webpack compiles.
     new NormalModuleReplacementPlugin(

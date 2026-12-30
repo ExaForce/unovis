@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { VisSingleContainer } from '@unovis/react/containers/single-container'
 import { VisGraph } from '@unovis/react/components/graph'
 import { GraphLayoutType, GraphLinkArrowStyle } from '@unovis/ts/components/graph/types'
+import { getElkWorkerBlobEngine } from '@unovis/ts/elk-engine-worker-blob'
 import { curveSmoothStep, SmoothStepDirection } from '@unovis/ts/utils/curves/smooth-step'
 import { generateNodeLinkData } from '@src/utils/data'
 import type { ExampleViewerDurationProps } from '@src/components/ExampleViewer/index'
@@ -61,6 +62,7 @@ export const component = (props: ExampleViewerDurationProps): React.ReactNode =>
             <VisSingleContainer data={data} height={700}>
               <VisGraph
                 layoutType={GraphLayoutType.Elk}
+                layoutElkEngine={getElkWorkerBlobEngine}
                 layoutElkSettings={layoutElkSettings}
                 linkCurve={curve}
                 linkCurvature={1}
