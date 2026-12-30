@@ -108,6 +108,7 @@ export class Graph<
   private _shouldRecalculateLayout = false
   private _currentLayoutType: GraphLayoutType | undefined
   private _layoutCalculationPromise: Promise<void> | undefined
+  private _layoutCalculationId = 0
 
   private _shouldFitLayout: boolean
   private _shouldSetPanels = false
@@ -261,12 +262,19 @@ export class Graph<
 
     // Apply layout and render
     if (this._shouldRecalculateLayout || !this._layoutCalculationPromise) {
-      this._layoutCalculationPromise = this._calculateLayout()
+      const layoutId = ++this._layoutCalculationId
+      this._shouldRecalculateLayout = false
+      this._layoutCalculationPromise = this._calculateLayout(() => this._isLayoutSuperseded(layoutId))
 
       // Call `onLayoutCalculated` after the layout calculation is done and the `this._layoutCalculationPromise`
       // variable is set because the `fitView` function relies on the promise to be initialized
       this._layoutCalculationPromise.then(() => {
+        if (this._isLayoutSuperseded(layoutId)) return
         this.config.onLayoutCalculated?.(datamodel.nodes, datamodel.links)
+      }, error => {
+        // Let the next render try again
+        if (layoutId === this._layoutCalculationId) this._shouldRecalculateLayout = true
+        throw error
       })
     }
 
@@ -278,10 +286,11 @@ export class Graph<
         ? zoomEventFilter
         : (e: PointerEvent) => (!e.ctrlKey || e.type === 'wheel') && !e.button && !e.shiftKey) // Default filter
 
+    const layoutId = this._layoutCalculationId
     this._layoutCalculationPromise.then(() => {
-      // If the component has been destroyed while the layout calculation
-      // was in progress, we cancel the render
-      if (this.isDestroyed()) return
+      // If the component has been destroyed, or its data or layout configuration has changed
+      // while the layout calculation was in progress, we cancel the render
+      if (this.isDestroyed() || this._isLayoutSuperseded(layoutId)) return
 
       this._initPanelsData()
 
@@ -426,7 +435,12 @@ export class Graph<
     panelToUpdate.call(updatePanels, config, duration)
   }
 
-  private async _calculateLayout (): Promise<void> {
+  /** The layout is outdated when a newer one has started, or when the next render is going to start it */
+  private _isLayoutSuperseded (layoutId: number): boolean {
+    return this._shouldRecalculateLayout || layoutId !== this._layoutCalculationId
+  }
+
+  private async _calculateLayout (isSuperseded: () => boolean): Promise<void> {
     const { config, datamodel } = this
 
     // If the layout type has changed, we need to reset the node positions if they were fixed before
@@ -447,16 +461,16 @@ export class Graph<
         applyLayoutParallel(datamodel, config, this._width, this._height, 'horizontal')
         break
       case GraphLayoutType.Dagre:
-        await applyLayoutDagre(datamodel, config, this._width)
+        await applyLayoutDagre(datamodel, config, this._width, isSuperseded)
         break
       case GraphLayoutType.Force:
-        await applyLayoutForce(datamodel, config, this._width)
+        await applyLayoutForce(datamodel, config, this._width, isSuperseded)
         break
       case GraphLayoutType.Concentric:
         applyLayoutConcentric(datamodel, config, this._width, this._height)
         break
       case GraphLayoutType.Elk:
-        await applyELKLayout(datamodel, config, this._width, this._height)
+        await applyELKLayout(datamodel, config, this._width, this._height, isSuperseded)
         break
       case GraphLayoutType.Circular:
       default:
@@ -464,11 +478,12 @@ export class Graph<
         break
     }
 
+    if (isSuperseded()) return
+
     // We need to update the panels data right after the layout calculation
     // because we want to have the latest coordinates before calling `onLayoutCalculated`
     this._initPanelsData()
 
-    this._shouldRecalculateLayout = false
     this._currentLayoutType = config.layoutType as GraphLayoutType
   }
 

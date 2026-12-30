@@ -38,7 +38,7 @@ const layoutElkNodeGroups: Config['layoutElkNodeGroups'] = [d => d.group, d => d
 async function layout (config: Config): Promise<[string | number, number, number][]> {
   const model: Model = new GraphDataModel()
   model.data = data
-  await applyELKLayout(model, { ...GraphDefaultConfig, ...config } as Config, 800, 600)
+  await applyELKLayout(model, { ...GraphDefaultConfig, ...config } as Config, 800, 600, () => false)
   return model.nodes.map(n => [n._id, n.x, n.y])
 }
 

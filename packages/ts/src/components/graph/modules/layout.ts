@@ -281,7 +281,8 @@ export function applyLayoutParallel<N extends GraphInputNode, L extends GraphInp
 export async function applyLayoutDagre<N extends GraphInputNode, L extends GraphInputLink> (
   datamodel: GraphDataModel<N, L, GraphNode<N, L>, GraphLink<N, L>>,
   config: GraphConfigInterface<N, L>,
-  width: number
+  width: number,
+  isSuperseded: () => boolean
 ): Promise<void> {
   const { nonConnectedNodes, connectedNodes, nodes, links } = datamodel
   const { nodeSize, layoutNonConnectedAside, dagreLayoutSettings, nodeStrokeWidth, nodeLabel } = config
@@ -294,6 +295,7 @@ export async function applyLayoutDagre<N extends GraphInputNode, L extends Graph
   // @ts-ignore
   // eslint-disable-next-line @typescript-eslint/naming-convention
   const { layout } = await import('@unovis/dagre-layout')
+  if (isSuperseded()) return
 
   // https://github.com/dagrejs/dagre/wiki
   const dagreGraph = new Graph() as graphlib.Graph<GraphNode<N, L>>
@@ -408,11 +410,13 @@ export function applyLayoutConcentric<N extends GraphInputNode, L extends GraphI
 export async function applyLayoutForce<N extends GraphInputNode, L extends GraphInputLink> (
   datamodel: GraphDataModel<N, L, GraphNode<N, L>, GraphLink<N, L>>,
   config: GraphConfigInterface<N, L>,
-  width: number
+  width: number,
+  isSuperseded: () => boolean
 ): Promise<void> {
   const { layoutNonConnectedAside, forceLayoutSettings, nodeSize } = config
 
   const { forceSimulation, forceLink, forceManyBody, forceX, forceY, forceCollide } = await import('d3-force')
+  if (isSuperseded()) return
 
   const { nonConnectedNodes, connectedNodes, nodes, links } = datamodel
 
@@ -484,7 +488,8 @@ export async function applyELKLayout<N extends GraphInputNode, L extends GraphIn
   datamodel: GraphDataModel<N, L, GraphNode<N, L>, GraphLink<N, L>>,
   config: GraphConfigInterface<N, L>,
   width: number,
-  height: number
+  height: number,
+  isSuperseded: () => boolean
 ): Promise<void> {
   const { layoutElkEngine } = config
   if (!layoutElkEngine) {
@@ -534,8 +539,11 @@ export async function applyELKLayout<N extends GraphInputNode, L extends GraphIn
   let layout: ElkNode
   try {
     const elk = isFunction(layoutElkEngine) ? await layoutElkEngine() : layoutElkEngine
+    if (isSuperseded()) return
     layout = await elk.layout(elkGraph)
+    if (isSuperseded()) return
   } catch (error) {
+    if (isSuperseded()) return
     console.error('Unovis | Graph: The ELK layout failed, using the circular layout instead.', error)
     applyLayoutCircular(datamodel, config, width, height)
     return
