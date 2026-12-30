@@ -1,6 +1,6 @@
 import { min, max, extent } from 'd3-array'
 import { Transition } from 'd3-transition'
-import { select, Selection, pointer } from 'd3-selection'
+import { select, Selection } from 'd3-selection'
 import { brush, BrushBehavior, D3BrushEvent } from 'd3-brush'
 import { zoom, zoomTransform, zoomIdentity, ZoomTransform, D3ZoomEvent, ZoomBehavior } from 'd3-zoom'
 import { drag, D3DragEvent } from 'd3-drag'
@@ -54,6 +54,7 @@ import {
 import { getDoubleArrowPath, getArrowPath } from './modules/link/helper'
 import { createPanels, updatePanels, removePanels } from './modules/panel'
 import { setPanelForNodes, updatePanelBBoxSize, updatePanelNumNodes, initPanels } from './modules/panel/helper'
+import { getDragPointer } from './modules/drag'
 import { applyLayoutCircular, applyLayoutParallel, applyLayoutDagre, applyLayoutConcentric, applyLayoutForce, applyELKLayout } from './modules/layout'
 
 export class Graph<
@@ -901,7 +902,7 @@ export class Graph<
     const scale = transform.k
 
     // Update node position
-    const [x, y] = pointer(event, this._graphGroup.node())
+    const [x, y] = getDragPointer(event, this._graphGroup.node())
     this._updateNodePosition(d, x, y)
 
     // Update affected DOM elements
@@ -936,7 +937,7 @@ export class Graph<
 
   private _dragSelectedNodes (event: D3DragEvent<SVGGElement, GraphNode<N, L>, unknown>): void {
     const { config } = this
-    const curr = pointer(event, this._graphGroup.node())
+    const curr = getDragPointer(event, this._graphGroup.node())
 
     const selectedNodes = smartTransition(
       this._nodesGroup.selectAll<SVGGElement, GraphNode<N, L>>(`.${nodeSelectors.brushed}`)
