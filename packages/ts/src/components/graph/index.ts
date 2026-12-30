@@ -456,7 +456,7 @@ export class Graph<
         applyLayoutConcentric(datamodel, config, this._width, this._height)
         break
       case GraphLayoutType.Elk:
-        await applyELKLayout(datamodel, config, this._width)
+        await applyELKLayout(datamodel, config, this._width, this._height)
         break
       case GraphLayoutType.Circular:
       default:
@@ -987,6 +987,7 @@ export class Graph<
     }
 
     if (prevConfig.layoutType === GraphLayoutType.Elk) {
+      if (!prevConfig.layoutElkEngine && config.layoutElkEngine) return true
       if (isPlainObject(prevConfig.layoutElkSettings) && isPlainObject(config.layoutElkSettings)) {
         // Do a deeper comparison if `config.layoutElkSettings` is an object
         const elkSettingsDiff = shallowDiff(

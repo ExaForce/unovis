@@ -1,5 +1,5 @@
 // Types
-import type { ElkNode } from 'elkjs/lib/elk.bundled.js'
+import type { ElkNode } from 'elkjs/lib/elk-api.js'
 import { GraphInputLink, GraphInputNode } from '@/types/graph'
 import { GenericAccessor } from '@/types/accessor'
 
@@ -33,20 +33,12 @@ export function positionNonConnectedNodes<N extends GraphInputNode, L extends Gr
   })
 }
 
-export type GraphElkHierarchyNode<N extends GraphInputNode, L extends GraphInputLink> = {
-  id: string;
-  children: GraphNode<N, L>[] | GraphElkHierarchyNode<N, L>;
-  layoutOptions: GraphElkLayoutSettings;
-}
+export type GraphElkHierarchyNodeMap = Map<string | undefined | null, ElkNode[] | GraphElkHierarchyNodeMap>
 
-export type GraphElkHierarchyNodeMap<N extends GraphInputNode, L extends GraphInputLink>
-  = Map<string | undefined | null, GraphNode<N, L>[] | GraphElkHierarchyNodeMap<N, L>>
-
-
-export function toElkHierarchy<N extends GraphInputNode, L extends GraphInputLink> (
-  d: GraphElkHierarchyNodeMap<N, L> | GraphNode<N, L>[],
+export function toElkHierarchy (
+  d: GraphElkHierarchyNodeMap | ElkNode[],
   layoutOptions: GenericAccessor<GraphElkLayoutSettings, string> | undefined
-): (GraphElkHierarchyNode<N, L> | GraphNode<N, L>)[] {
+): ElkNode[] {
   if (!(d instanceof Map)) return d
 
   const hierarchyNode = Array.from(d.entries()).map(([key, value]) => {
@@ -57,7 +49,7 @@ export function toElkHierarchy<N extends GraphInputNode, L extends GraphInputLin
         id: key,
         layoutOptions: layoutOps,
         children,
-      } as GraphElkHierarchyNode<N, L>
+      } as ElkNode
     } else {
       return children
     }
@@ -93,4 +85,9 @@ export function adjustElkHierarchyCoordinates (node: ElkNode): void {
     child.y += parentY
     adjustElkHierarchyCoordinates(child)
   })
+}
+
+/** The graph nodes of a laid-out ELK graph, without the groups that contain them */
+export function getElkLeafNodes (node: ElkNode): ElkNode[] {
+  return node.children?.length ? node.children.flatMap(getElkLeafNodes) : [node]
 }

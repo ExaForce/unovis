@@ -4,6 +4,7 @@ import type { Rollup } from 'vite'
 import dts from 'vite-plugin-dts'
 
 import pkg from './package.json'
+import { elkWorkerSource } from './vite-plugin-elk-worker-source'
 import { maplibreWorkerSource } from './vite-plugin-maplibre-worker-source'
 
 const d3Libs = [
@@ -31,15 +32,20 @@ const output: Rollup.OutputOptions = {
 
 export default defineConfig({
   plugins: [
+    elkWorkerSource(),
     maplibreWorkerSource(),
     dts({
       tsconfigPath: './tsconfig.json',
-      exclude: ['vite.config.ts', 'vitest.config.ts', 'vite-plugin-maplibre-worker-source.ts', 'size-check.ts'],
+      exclude: ['vite.config.ts', 'vitest.config.ts', 'vite-plugin-elk-worker-source.ts', 'vite-plugin-maplibre-worker-source.ts', 'size-check.ts'],
       afterBuild: (emittedFiles) => {
         // vite-plugin-dts skips entries whose type-check reports diagnostics without failing
         // the build, which would publish a dist untyped at the package root — fail loudly instead
         const emitted = [...emittedFiles.keys()].map(f => f.replace(/\\/g, '/'))
-        const missing = ['index.d.ts', 'maps.d.ts', 'maplibre-worker-blob.d.ts', 'maplibre-worker-file.d.ts'].filter(entry => !emitted.some(f => f.endsWith(`/dist/${entry}`)))
+        const missing = [
+          'index.d.ts', 'maps.d.ts',
+          'elk-engine.d.ts', 'elk-engine-worker-blob.d.ts',
+          'maplibre-worker-blob.d.ts', 'maplibre-worker-file.d.ts',
+        ].filter(entry => !emitted.some(f => f.endsWith(`/dist/${entry}`)))
         if (missing.length) throw new Error(`Declaration entries were not emitted: ${missing.join(', ')}. Check the type errors above.`)
       },
     }),
@@ -56,6 +62,8 @@ export default defineConfig({
       entry: {
         index: resolve(__dirname, 'src/index.ts'),
         maps: resolve(__dirname, 'src/maps.ts'),
+        'elk-engine': resolve(__dirname, 'src/elk-engine.ts'),
+        'elk-engine-worker-blob': resolve(__dirname, 'src/elk-engine-worker-blob.ts'),
         'maplibre-worker-blob': resolve(__dirname, 'src/maplibre-worker-blob.ts'),
         'maplibre-worker-file': resolve(__dirname, 'src/maplibre-worker-file.ts'),
       },

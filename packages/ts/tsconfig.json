@@ -20,6 +20,7 @@
   "exclude": [
     "index.ts",
     "maps.ts",
+    "elk-engine.ts",
     "**/*.spec.ts"
   ]
 }

@@ -29,6 +29,7 @@ import {
   GraphLinkArrowStyle,
   GraphPanelConfig,
   GraphForceLayoutSettings,
+  GraphElkEngine,
   GraphElkLayoutSettings,
   GraphNodeShape,
   GraphDagreLayoutSetting,
@@ -125,6 +126,10 @@ export interface GraphConfigInterface<N extends GraphInputNode, L extends GraphI
   dagreLayoutSettings?: GraphDagreLayoutSetting;
 
   // ELK layout
+  /** ELK engine, or a function that returns it or a Promise of it: `getElkEngine` from `@unovis/ts/elk-engine` (runs on the main thread)
+   * or `getElkWorkerBlobEngine` from `@unovis/ts/elk-engine-worker-blob` (runs in a Web Worker, requires `blob:` in CSP `worker-src`).
+   * If the engine is missing or fails, the nodes get the circular layout. Default: `undefined` */
+  layoutElkEngine?: GraphElkEngine | (() => GraphElkEngine | Promise<GraphElkEngine>);
   /** ELK layout options, see the `elkjs` package for more details: https://github.com/kieler/elkjs.
    * If you want to specify custom layout option for each node group, you can provide an accessor function that
    * receives group name ('root' for the top-level configuration) as the first argument and returns an object containing
@@ -373,6 +378,7 @@ export const GraphDefaultConfig: GraphConfigInterface<GraphInputNode, GraphInput
     ranker: 'longest-path',
   },
 
+  layoutElkEngine: undefined,
   layoutElkSettings: undefined,
   layoutElkNodeGroups: undefined,
   layoutElkGetNodeShape: undefined,

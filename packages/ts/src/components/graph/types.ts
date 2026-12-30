@@ -1,4 +1,5 @@
 // Types
+import type { ElkNode } from 'elkjs/lib/elk-api.js'
 import { Position } from '@/types/position'
 import { GraphInputLink, GraphInputNode, GraphNodeCore, GraphLinkCore } from '@/types/graph'
 import { Spacing } from '@/types/spacing'
@@ -179,6 +180,11 @@ export type GraphForceLayoutSettings<
 }
 
 export type GraphElkLayoutSettings = Record<string, string>
+
+/** The part of the `elkjs` API that the ELK layout uses. An `ELK` instance fits it */
+export type GraphElkEngine = {
+  layout: (graph: ElkNode) => Promise<ElkNode>;
+}
 
 /**
  * Settings for configuring the layout of a Dagre graph.

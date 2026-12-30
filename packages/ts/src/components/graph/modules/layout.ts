@@ -1,6 +1,6 @@
-import { min, max, group } from 'd3-array'
+import { min, max, rollup } from 'd3-array'
 import type { SimulationNodeDatum } from 'd3-force'
-import type { ElkNode } from 'elkjs/lib/elk.bundled.js'
+import type { ElkNode } from 'elkjs/lib/elk-api.js'
 import type { graphlib, Node } from 'dagre'
 
 // Core
@@ -23,9 +23,10 @@ import { getMaxNodeSize, configuredNodeSize, getNodeSize, getAverageNodeSize } f
 import {
   DEFAULT_ELK_SETTINGS,
   adjustElkHierarchyCoordinates,
+  getElkLeafNodes,
   positionNonConnectedNodes,
   toElkHierarchy,
-  GraphElkHierarchyNode,
+  GraphElkHierarchyNodeMap,
 } from './layout-helpers'
 
 export function applyLayoutCircular<N extends GraphInputNode, L extends GraphInputLink> (
@@ -477,38 +478,52 @@ export async function applyLayoutForce<N extends GraphInputNode, L extends Graph
   }
 }
 
+let isMissingElkEngineWarned = false
+
 export async function applyELKLayout<N extends GraphInputNode, L extends GraphInputLink> (
   datamodel: GraphDataModel<N, L, GraphNode<N, L>, GraphLink<N, L>>,
   config: GraphConfigInterface<N, L>,
-  width: number
+  width: number,
+  height: number
 ): Promise<void> {
-  const ELK = (await import('elkjs/lib/elk.bundled.js')).default
-  const elk = new ELK()
+  const { layoutElkEngine } = config
+  if (!layoutElkEngine) {
+    if (!isMissingElkEngineWarned) {
+      isMissingElkEngineWarned = true
+      console.warn('Unovis | Graph: No ELK engine is set, using the circular layout instead. Pass `getElkEngine` from `@unovis/ts/elk-engine` or ' +
+        '`getElkWorkerBlobEngine` from `@unovis/ts/elk-engine-worker-blob` as `layoutElkEngine`')
+    }
+    applyLayoutCircular(datamodel, config, width, height)
+    return
+  }
 
   const labelApprxHeight = 30
-  const nodes = datamodel.nodes.map((n, i) => ({
-    ...n,
-    id: n._id,
-    width: getNumber(n, config.nodeSize, n._index) + getNumber(n, config.nodeStrokeWidth, n._index),
-    height: getNumber(n, config.nodeSize, n._index) + labelApprxHeight,
-    ...(config.layoutElkGetNodeShape ? config.layoutElkGetNodeShape(n, i) : {}),
-  }))
+  // ELK gets plain data only, so that the graph can be cloned to a Web Worker. The grouping accessors get the whole node
+  const nodes = datamodel.nodes.map((n, i) => {
+    const elkNode: ElkNode = {
+      id: n._id as string,
+      width: getNumber(n, config.nodeSize, n._index) + getNumber(n, config.nodeStrokeWidth, n._index),
+      height: getNumber(n, config.nodeSize, n._index) + labelApprxHeight,
+      ...(config.layoutElkGetNodeShape ? config.layoutElkGetNodeShape(n, i) : {}),
+    }
+    return { elkNode, node: { ...n, ...elkNode } }
+  })
 
-  let elkNodes: (GraphNode<N, L> | GraphElkHierarchyNode<N, L>)[]
+  let elkNodes: ElkNode[]
   if (config.layoutElkNodeGroups) {
     const groupingFunctions = config.layoutElkNodeGroups
-      .map(accessor => (d: GraphNode<N, L>) => getString(d, accessor, d._index)) as [(d: GraphNode<N, L>) => string]
-    const grouped = group(nodes, ...groupingFunctions)
+      .map(accessor => (d: typeof nodes[number]) => getString(d.node, accessor, d.node._index)) as [(d: typeof nodes[number]) => string]
+    const grouped = rollup(nodes, group => group.map(d => d.elkNode), ...groupingFunctions) as GraphElkHierarchyNodeMap
     elkNodes = toElkHierarchy(grouped, config.layoutElkSettings)
   } else {
-    elkNodes = nodes
+    elkNodes = nodes.map(d => d.elkNode)
   }
 
   const rootNodeId = 'root'
   const elkGraph: ElkNode = {
     id: rootNodeId,
     layoutOptions: merge(DEFAULT_ELK_SETTINGS, getValue(rootNodeId, config.layoutElkSettings)),
-    children: elkNodes as ElkNode[],
+    children: elkNodes,
     edges: datamodel.links.map(l => ({
       id: l._id,
       sources: [l.source._id],
@@ -516,15 +531,25 @@ export async function applyELKLayout<N extends GraphInputNode, L extends GraphIn
     })),
   }
 
-  const layout = await elk.layout(elkGraph)
+  let layout: ElkNode
+  try {
+    const elk = isFunction(layoutElkEngine) ? await layoutElkEngine() : layoutElkEngine
+    layout = await elk.layout(elkGraph)
+  } catch (error) {
+    console.error('Unovis | Graph: The ELK layout failed, using the circular layout instead.', error)
+    applyLayoutCircular(datamodel, config, width, height)
+    return
+  }
   adjustElkHierarchyCoordinates(layout)
 
-  nodes.forEach((node, i) => {
-    const found = datamodel.nodes.find(n => n._id === node.id)
+  // An engine that runs in a Web Worker returns a copy of the graph, so the positions are read by node id
+  const layoutNodesById = new Map(getElkLeafNodes(layout).map(n => [n.id, n]))
+  datamodel.nodes.forEach(node => {
+    const found = layoutNodesById.get(node._id as string)
     if (!found) return
 
-    found.x = node.x + node.width / 2
-    found.y = node.y + node.height / 2
+    node.x = found.x + found.width / 2
+    node.y = found.y + found.height / 2
   })
 
   // Handle non-connected nodes

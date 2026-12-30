@@ -10,4 +10,9 @@ declare module 'virtual:maplibre-worker-source' {
   /** Version of maplibre-gl the worker was built from */
   export const version: string
 }
+// Provided by `vite-plugin-elk-worker-source.ts`
+declare module 'virtual:elk-worker-source' {
+  const source: string
+  export default source
+}
 declare module 'd3-geo-projection'
