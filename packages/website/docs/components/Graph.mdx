@@ -7,6 +7,7 @@ import CodeBlock from '@theme/CodeBlock'
 import BrowserOnly from '@docusaurus/BrowserOnly'
 import { PropsTable } from '@site/src/components/PropsTable'
 import { scaleLinear } from 'd3-scale'
+import { getElkEngine } from '@unovis/ts/elk-engine'
 import { DocWrapper, InputWrapper } from '../wrappers'
 import { generateNodeLinkData, sample } from '../utils/data'
 
@@ -570,8 +571,8 @@ object to `dagreLayoutSettings`.
 ### ELK
 Starting from Unovis version 1.1.0 _Graph_ supports [The Eclipse Layout Kernel](https://www.eclipse.org/elk/) which has
 [several layout algorithms](https://www.eclipse.org/elk/reference/algorithms.html) available.
-You can enable ELK by setting `layoutType` to `GraphLayoutType.Elk` (or `"elk"`) and providing the layout configuration via
-the `layoutElkSettings` property.
+You can enable ELK by setting `layoutType` to `GraphLayoutType.Elk` (or `"elk"`), passing the [ELK engine](#elk-engine) as
+`layoutElkEngine`, and providing the layout configuration via the `layoutElkSettings` property.
 
 The default configuration is provided for the [ELK Layered](https://www.eclipse.org/elk/reference/algorithms/org-eclipse-elk-layered.html)
 algorithm which works with hierarchical nodes structure. Since _Graph's_ data model doesn't support hierarchy, we allow
@@ -598,6 +599,8 @@ in the gallery to learn more.
 
 <GraphDoc
   layoutType="elk"
+  layoutElkEngine={getElkEngine}
+  declarations={{ layoutElkEngine: 'getElkEngine' }}
   data={{
     nodes: [
       { id: 'node-0' },
@@ -640,6 +643,39 @@ in the gallery to learn more.
     },
   ]}
 />
+
+#### ELK engine
+The [`elkjs`](https://github.com/kieler/elkjs) engine is large (about 1.5 MB), so _Graph_ doesn't load it by default. Provide it
+in one of these ways:
+
+- Pass `getElkWorkerBlobEngine` from `@unovis/ts/elk-engine-worker-blob` as `layoutElkEngine`. It runs the layout in a Web Worker,
+  so the page stays responsive. The worker starts from a `Blob` URL, which needs `worker-src blob:` in your
+  [CSP](../guides/csp#recommended-csp-header) if you enforce one. All graphs share one worker, which lives until the page is closed.
+  Call `terminateElkWorkerBlobEngine` from the same module to end it earlier.
+- Pass `getElkEngine` from `@unovis/ts/elk-engine` as `layoutElkEngine`. It runs the layout on the main thread, which blocks the
+  page while a large graph is being laid out.
+- Pass your own `ELK` instance, any object with the same `layout` method, or a function that returns one (or a Promise of it).
+
+```ts
+import { getElkWorkerBlobEngine } from '@unovis/ts/elk-engine-worker-blob'
+
+const config: GraphConfigInterface<NodeDatum, LinkDatum> = {
+  layoutType: GraphLayoutType.Elk,
+  layoutElkEngine: getElkWorkerBlobEngine,
+}
+```
+
+If no engine is set, _Graph_ logs a warning and uses the circular layout. It also uses the circular layout, and logs the error, when
+the engine fails.
+
+The engine only gets the node ids and sizes, the fields returned by `layoutElkGetNodeShape`, the groups, the links and the layout
+settings. To set ELK options for a single node, return them from `layoutElkGetNodeShape`.
+
+:::note
+Web Workers in WebKit (Safari and iOS) have a smaller call stack than the main thread. The default `NETWORK_SIMPLEX` node placement can
+exceed it on graphs with hundreds of nodes and many cycles. Set `'nodePlacement.strategy': 'BRANDES_KOEPF'` in `layoutElkSettings`
+if you see a `Maximum call stack size exceeded` error.
+:::
 
 ### Precalculated
 

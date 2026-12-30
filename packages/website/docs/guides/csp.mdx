@@ -93,9 +93,10 @@ Notes on each directive:
   icons; _Unovis_ loads Font Awesome from `cdnjs.cloudflare.com` for the
   built-in icon set. Self-host the font to tighten this to `'self' data:`.
 - **`worker-src 'self' blob:`** — only required if you render the
-  [ELK-layered graph](../components/Graph) or the
-  [Leaflet Map](../components/LeafletMap) with the MapLibre worker from
-  `getMaplibreWorkerBlobUrl`; both spawn a Web Worker from a `Blob` URL.
+  [ELK-layered graph](../components/Graph#elk-engine) with the engine from
+  `getElkWorkerBlobEngine` or the [Leaflet Map](../components/LeafletMap) with
+  the MapLibre worker from `getMaplibreWorkerBlobUrl`; both spawn a Web Worker
+  from a `Blob` URL.
 
 ## Framework integration
 
@@ -347,9 +348,10 @@ const container = new XYContainer(document.getElementById('chart')!, {
 - **External stylesheets** — `<link rel="stylesheet">` from third-party origins
   (e.g. Google Fonts, Bootstrap Icons CDN) cannot carry your server's nonce.
   Either self-host, add the origin to `style-src-elem`, or allow `https:`.
-- **Web Workers from `Blob` URLs** — the ELK-layered graph and the Leaflet Map
-  with `getMaplibreWorkerBlobUrl` use one. Add `worker-src 'self' blob:` if you
-  render those components, or give the Leaflet Map `getMaplibreWorkerFileUrl`.
+- **Web Workers from `Blob` URLs** — the ELK-layered graph with
+  `getElkWorkerBlobEngine` and the Leaflet Map with `getMaplibreWorkerBlobUrl`
+  use one. Add `worker-src 'self' blob:` if you render those components, or give
+  the graph `getElkEngine` and the Leaflet Map `getMaplibreWorkerFileUrl`.
 - **Runtime style injection by other libraries** — the nonce is only applied to
   _Unovis_'s own `<style>` element. If you use Angular, MUI, Vuetify, Chakra, etc.
   in the same app, follow each library's own nonce-integration guide.
