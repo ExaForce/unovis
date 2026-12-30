@@ -1,4 +1,5 @@
 import { LeafletFlowMap, LeafletFlowMapConfigInterface } from '@unovis/ts'
+import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 
 // Data
 import { MapPointDataRecord, MapFlowDataRecord, data } from './data'
@@ -10,6 +11,7 @@ const container = document.getElementById('vis-container') as HTMLDivElement
 
 const config: LeafletFlowMapConfigInterface<MapPointDataRecord, MapFlowDataRecord> = {
   style: `https://api.maptiler.com/maps/topo/style.json?key=${mapKey}`,
+  maplibreWorkerUrl: getMaplibreWorkerBlobUrl,
   fitViewPadding: [20, 20],
 
   pointLatitude: (d: MapPointDataRecord) => d.lat,

@@ -1,4 +1,5 @@
 import { Component } from '@angular/core'
+import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 
 // Data
 import { MapPointDataRecord, MapFlowDataRecord, data } from './data'
@@ -13,6 +14,7 @@ import { mapKey } from './constants'
 })
 export class LeafletFlowMapComponent {
   style = `https://api.maptiler.com/maps/topo/style.json?key=${mapKey}`
+  maplibreWorkerUrl = getMaplibreWorkerBlobUrl
   fitViewPadding = [20, 20]
 
   pointLatitude = (d: MapPointDataRecord): number => d.lat

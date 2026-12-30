@@ -2,6 +2,7 @@ import { createMemo, createSignal, JSX } from 'solid-js'
 import { LeafletMap } from '@unovis/ts'
 import type { LeafletMapClusterDatum } from '@unovis/ts'
 import { VisLeafletMap } from '@unovis/solid'
+import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 
 // Data
 import { MapPointDataRecord, data, totalEvents, mapStyleLight, mapStyleDark } from './data'
@@ -57,6 +58,7 @@ const AdvancedLeafletMap = (): JSX.Element => {
       height='50dvh'
       data={data}
       style={style}
+      maplibreWorkerUrl={getMaplibreWorkerBlobUrl}
       styleDarkTheme={styleDarkTheme}
       pointId={pointId}
       pointLatitude={pointLatitude}

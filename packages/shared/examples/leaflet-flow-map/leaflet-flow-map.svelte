@@ -1,5 +1,6 @@
   <script lang="ts">
   import { VisLeafletFlowMap } from '@unovis/svelte'
+  import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 
   // Data
   import type { MapPointDataRecord, MapFlowDataRecord } from './data'
@@ -32,6 +33,7 @@
   height="50vh"
   {data}
   {style}
+  maplibreWorkerUrl={getMaplibreWorkerBlobUrl}
   {fitViewPadding}
   {pointLatitude}
   {pointLongitude}

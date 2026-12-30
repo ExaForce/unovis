@@ -1,6 +1,8 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, createHashRouter, RouterProvider } from 'react-router-dom'
+import { setWorkerUrl } from 'maplibre-gl'
+import { getMaplibreWorkerFileUrl } from '@unovis/ts/maplibre-worker-file'
 
 // Examples
 import { examples } from '@src/examples'
@@ -10,6 +12,9 @@ import App from './App'
 
 // eslint-disable-next-line @typescript-eslint/naming-convention
 declare const __UNOVIS_HASH_ROUTER__: boolean
+
+// Set once for every LeafletMap example, the way an app provides the worker itself
+setWorkerUrl(getMaplibreWorkerFileUrl())
 
 const routes = [
   {

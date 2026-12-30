@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useRef } from 'react'
 import { LeafletMap, LeafletMapClusterDatum } from '@unovis/ts'
 import { VisLeafletMap, VisLeafletMapRef } from '@unovis/react'
+import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 
 // Data
 import { MapPointDataRecord, data, totalEvents, mapStyleLight, mapStyleDark } from './data'
@@ -41,6 +42,7 @@ export default function AdvancedLeafletMap (): JSX.Element {
       ref={mapRef}
       data={data}
       style={mapStyleLight}
+      maplibreWorkerUrl={getMaplibreWorkerBlobUrl}
       styleDarkTheme={mapStyleDark}
       pointId={useCallback(pointId, [])}
       pointLatitude={useCallback(pointLatitude, [])}

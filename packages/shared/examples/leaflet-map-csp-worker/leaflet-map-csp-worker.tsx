@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react'
 import { VisLeafletMap } from '@unovis/react'
+import { getMaplibreWorkerFileUrl } from '@unovis/ts/maplibre-worker-file'
 
 // Data
 import { MapPointDataRecord, data } from '../basic-leaflet-map/data'
@@ -20,7 +21,7 @@ export default function LeafletMapCspWorker (): JSX.Element {
       height="50vh"
       data={data}
       style={style}
-      useMaplibreWorkerBlob={false}
+      maplibreWorkerUrl={getMaplibreWorkerFileUrl}
       pointLatitude={pointLatitude}
       pointLongitude={pointLongitude}
       pointBottomLabel={pointBottomLabel}

@@ -1,4 +1,5 @@
 import { Component } from '@angular/core'
+import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 
 // Data
 import { MapPointDataRecord, data } from './data'
@@ -13,6 +14,7 @@ import { mapKey } from './constants'
 })
 export class BasicLeafletMapComponent {
   style = `https://api.maptiler.com/maps/streets/style.json?key=${mapKey}`
+  maplibreWorkerUrl = getMaplibreWorkerBlobUrl
   pointLatitude = (d: MapPointDataRecord): number => d.latitude
   pointLongitude = (d: MapPointDataRecord): number => d.longitude
   pointBottomLabel = (d: MapPointDataRecord): string => d.id

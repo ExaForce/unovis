@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react'
 import { VisLeafletFlowMap } from '@unovis/react'
+import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 
 // Data
 import { MapPointDataRecord, MapFlowDataRecord, data } from './data'
@@ -25,6 +26,7 @@ export default function LeafletFlowMap (): JSX.Element {
       height="60vh"
       data={data}
       style={style}
+      maplibreWorkerUrl={getMaplibreWorkerBlobUrl}
       fitViewPadding={[20, 20]}
       pointLatitude={pointLatitude}
       pointLongitude={pointLongitude}

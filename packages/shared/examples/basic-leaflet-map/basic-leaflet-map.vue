@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { VisLeafletMap } from '@unovis/vue'
+import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 // Data
 import { MapPointDataRecord, data } from './data'
 
@@ -15,7 +16,7 @@ const pointColor = '#286e47'
 </script>
 
 <template>
-  <VisLeafletMap height="50vh" :style :data :pointLatitude :pointLongitude
+  <VisLeafletMap height="50vh" :maplibreWorkerUrl="getMaplibreWorkerBlobUrl" :style :data :pointLatitude :pointLongitude
     :pointBottomLabel :pointColor :clusterExpandOnClick="false" :attribution="[
       `<a href='https://www.maptiler.com/copyright/' target='_blank'>MapTiler</a>`,
       `<a href='https://www.openstreetmap.org/copyright' target='_blank'>OpenStreetMap contributors</a>`

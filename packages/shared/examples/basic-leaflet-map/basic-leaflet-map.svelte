@@ -1,5 +1,6 @@
 <script lang="ts">
   import { VisLeafletMap } from '@unovis/svelte'
+  import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
   // Data
   import type { MapPointDataRecord } from './data'
   import { data } from './data'
@@ -19,6 +20,7 @@
   height="50vh"
   {data}
   {style}
+  maplibreWorkerUrl={getMaplibreWorkerBlobUrl}
   {pointLatitude}
   {pointLongitude}
   {pointBottomLabel}

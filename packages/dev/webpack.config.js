@@ -113,13 +113,13 @@ module.exports = {
     //   instead. Run `pnpm build:ts` after bumping maplibre-gl to refresh it.
     new NormalModuleReplacementPlugin(
       /^virtual:maplibre-worker-source$/,
-      path.resolve(__dirname, '../ts/dist/components/leaflet-map/modules/maplibre-worker-source.js')
+      path.resolve(__dirname, '../ts/dist/maplibre-worker-source.js')
     ),
-    // `LeafletMap` references the same-origin worker file via `new URL('./maplibre-gl-worker.js', import.meta.url)`.
+    // `getMaplibreWorkerFileUrl` references the same-origin worker file via `new URL('./maplibre-gl-worker.js', import.meta.url)`.
     //   The file only exists in the core's `dist` (emitted by the Vite build), not next to the sources webpack compiles.
     new NormalModuleReplacementPlugin(
       /^\.\/maplibre-gl-worker\.js$/,
-      path.resolve(__dirname, '../ts/dist/components/leaflet-map/modules/maplibre-gl-worker.js')
+      path.resolve(__dirname, '../ts/dist/maplibre-gl-worker.js')
     ),
     new HtmlWebpackPlugin({
       template: 'public/index.html',

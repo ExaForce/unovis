@@ -1,5 +1,6 @@
 import { JSX } from 'solid-js'
 import { VisLeafletMap } from '@unovis/solid'
+import { getMaplibreWorkerFileUrl } from '@unovis/ts/maplibre-worker-file'
 
 // Data
 import { MapPointDataRecord, data } from '../basic-leaflet-map/data'
@@ -18,8 +19,8 @@ const LeafletMapCspWorker = (): JSX.Element => {
     <VisLeafletMap
       height='50dvh'
       style={style}
+      maplibreWorkerUrl={getMaplibreWorkerFileUrl}
       data={data}
-      useMaplibreWorkerBlob={false}
       pointLatitude={pointLatitude}
       pointLongitude={pointLongitude}
       pointBottomLabel={pointBottomLabel}

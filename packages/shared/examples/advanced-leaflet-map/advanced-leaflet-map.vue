@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { VisLeafletMap } from '@unovis/vue'
+import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 import { LeafletMap, LeafletMapClusterDatum } from '@unovis/ts'
 import { ref, computed } from "vue"
 
@@ -43,7 +44,7 @@ const attribution = [
 </script>
 
 <template>
-  <VisLeafletMap ref="map" height="50vh" v-bind="{
+  <VisLeafletMap ref="map" height="50vh" :maplibreWorkerUrl="getMaplibreWorkerBlobUrl" v-bind="{
     data,
     style,
     styleDarkTheme,

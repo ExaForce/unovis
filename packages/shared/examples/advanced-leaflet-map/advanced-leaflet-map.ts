@@ -1,4 +1,5 @@
 import { LeafletMap, LeafletMapConfigInterface, LeafletMapClusterDatum } from '@unovis/ts'
+import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 
 // Data
 import { MapPointDataRecord, data, totalEvents, mapStyleLight, mapStyleDark } from './data'
@@ -12,6 +13,7 @@ const pointLabel = (d: MapPointDataRecord | LeafletMapClusterDatum<MapPointDataR
 
 const config: LeafletMapConfigInterface<MapPointDataRecord> = {
   style: mapStyleLight,
+  maplibreWorkerUrl: getMaplibreWorkerBlobUrl,
   styleDarkTheme: mapStyleDark,
   pointId: (d: MapPointDataRecord): string => d.name,
   pointLatitude: (d: MapPointDataRecord): number => d.latitude,

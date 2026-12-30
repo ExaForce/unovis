@@ -1,5 +1,6 @@
 <script lang="ts">
   import { VisLeafletMap } from '@unovis/svelte'
+  import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
   import { LeafletMap } from '@unovis/ts'
   import type { LeafletMapClusterDatum } from '@unovis/ts'
 
@@ -49,6 +50,7 @@
   height="50vh"
   {data}
   {style}
+  maplibreWorkerUrl={getMaplibreWorkerBlobUrl}
   {styleDarkTheme}
   {pointId}
   {pointLatitude}

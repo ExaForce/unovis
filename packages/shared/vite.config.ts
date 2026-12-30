@@ -83,7 +83,7 @@ export default defineConfig({
       },
     },
     // `@unovis/ts` is aliased to its sources here, where the prebuilt MapLibre worker file that
-    // `useMaplibreWorkerBlob: false` loads via `new URL(..., import.meta.url)` doesn't exist. Serve it from `dist`.
+    // `getMaplibreWorkerFileUrl` points to via `new URL(..., import.meta.url)` doesn't exist. Serve it from `dist`.
     {
       name: 'unovis-maplibre-worker-file',
       configureServer (server: ViteDevServer) {
@@ -131,8 +131,8 @@ export default defineConfig({
                 "font-src 'self' data: https:",
                 "connect-src 'self' ws: wss: http: https:",
                 // Strict by default: workers may only start from same-origin files, so
-                // `blob:` workers (ELK.js in the elk-layered-graph example, LeafletMap with the
-                // default `useMaplibreWorkerBlob: true`) are expected to be blocked, while the
+                // `blob:` workers (ELK.js in the elk-layered-graph example, LeafletMap with
+                // `getMaplibreWorkerBlobUrl`) are expected to be blocked, while the
                 // `leaflet-map-csp-worker` example must work. `UNOVIS_CSP_ALLOW_BLOB_WORKERS=1
                 // pnpm dev:gallery:csp` allows `blob:` to match the recommended CSP from the docs.
                 process.env.UNOVIS_CSP_ALLOW_BLOB_WORKERS ? "worker-src 'self' blob:" : "worker-src 'self'",

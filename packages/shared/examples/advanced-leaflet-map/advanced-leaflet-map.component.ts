@@ -1,4 +1,5 @@
 import { Component, ViewChild } from '@angular/core'
+import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 import { LeafletMap, LeafletMapClusterDatum } from '@unovis/ts'
 import { VisLeafletMapComponent } from '@unovis/angular'
 
@@ -15,6 +16,7 @@ export class AdvancedLeafletMapComponent {
 
   data = data
   style = mapStyleLight
+  maplibreWorkerUrl = getMaplibreWorkerBlobUrl
   styleDarkTheme = mapStyleDark
   pointId = (d: MapPointDataRecord): string => d.name
   pointLatitude = (d: MapPointDataRecord): number => d.latitude

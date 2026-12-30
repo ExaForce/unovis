@@ -1,4 +1,5 @@
 import { LeafletMap, LeafletMapConfigInterface } from '@unovis/ts'
+import { getMaplibreWorkerFileUrl } from '@unovis/ts/maplibre-worker-file'
 
 // Data
 import { MapPointDataRecord, data } from '../basic-leaflet-map/data'
@@ -10,7 +11,7 @@ const container = document.getElementById('vis-container')
 
 const config: LeafletMapConfigInterface<MapPointDataRecord> = {
   style: `https://api.maptiler.com/maps/streets/style.json?key=${mapKey}`,
-  useMaplibreWorkerBlob: false,
+  maplibreWorkerUrl: getMaplibreWorkerFileUrl,
   pointLatitude: d => d.latitude,
   pointLongitude: d => d.longitude,
   pointBottomLabel: d => d.id,

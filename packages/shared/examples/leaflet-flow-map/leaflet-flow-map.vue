@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { VisLeafletFlowMap } from '@unovis/vue'
+import { getMaplibreWorkerBlobUrl } from '@unovis/ts/maplibre-worker-blob'
 
 // Data
 import { MapPointDataRecord, MapFlowDataRecord, data } from './data'
@@ -27,7 +28,7 @@ const pointColor = '#435647'
 </script>
 
 <template>
-  <VisLeafletFlowMap height="50vh" :data :style :fitViewPadding
+  <VisLeafletFlowMap height="50vh" :maplibreWorkerUrl="getMaplibreWorkerBlobUrl" :data :style :fitViewPadding
     :pointLatitude :pointLongitude :pointBottomLabel
     :sourceLatitude :sourceLongitude :targetLatitude
     :targetLongitude :flowParticleDensity :flowParticleRadius
