@@ -3,17 +3,17 @@ import { build } from 'vite'
 import type { Plugin, Rollup } from 'vite'
 
 // Serves `virtual:maplibre-worker-source`: maplibre-gl's web worker bundled into one self-contained
-//   script and exported as a string. `LeafletMap` starts the worker from a Blob URL of it, so the
-//   MapLibre renderer works regardless of how the consumer's bundler treats maplibre-gl's worker files
+//   script and exported as a string. `getMaplibreWorkerBlobUrl` (`src/maplibre-worker-blob.ts`) starts the worker from a Blob URL
+//   of it, so the MapLibre renderer works regardless of how the consumer's bundler treats maplibre-gl's worker files
 //   (webpack doesn't follow `import.meta.url` in dependencies; Vite emits the `.mjs` files with names
 //   and MIME types stock web servers won't run as a module worker). Bundling from the installed
 //   maplibre-gl's own worker entry keeps the worker in sync with the version the library imports.
 export const MAPLIBRE_WORKER_SOURCE_ID = 'virtual:maplibre-worker-source'
 // Where the module lands in `dist` (instead of rollup's `_virtual/` folder); the dev gallery aliases the virtual id to it
-export const MAPLIBRE_WORKER_SOURCE_DIST_PATH = 'components/leaflet-map/modules/maplibre-worker-source.js'
-// The same worker as a plain classic-script file next to `map.js`, for `useMaplibreWorkerBlob: false`, where it's loaded from a
-//   same-origin URL (no `blob:` in `worker-src`). Keep the file name in sync with the `new URL()` in `leaflet-map/modules/map.ts`
-export const MAPLIBRE_WORKER_FILE_DIST_PATH = 'components/leaflet-map/modules/maplibre-gl-worker.js'
+export const MAPLIBRE_WORKER_SOURCE_DIST_PATH = 'maplibre-worker-source.js'
+// The same worker as a plain classic-script file next to `maplibre-worker-file.js`, loaded from a same-origin URL (no `blob:`
+//   in `worker-src`). Keep the file name in sync with the `new URL()` in `src/maplibre-worker-file.ts`
+export const MAPLIBRE_WORKER_FILE_DIST_PATH = 'maplibre-gl-worker.js'
 const resolvedId = `\0${MAPLIBRE_WORKER_SOURCE_ID}`
 const require = createRequire(import.meta.url)
 

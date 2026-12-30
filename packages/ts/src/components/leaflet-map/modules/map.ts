@@ -6,13 +6,14 @@ import { feature } from 'topojson-client'
 // Types
 import { GenericDataRecord } from '@/types/data'
 
+// Utils
+import { isFunction } from '@/utils/data'
+import { constraintMapView, mapboxglWheelEvent } from '../renderer/mapboxgl-utils'
+
 // Config
 import { LeafletMapConfigInterface } from '../config'
 
 // Local Types
-
-// Utils
-import { constraintMapView, mapboxglWheelEvent } from '../renderer/mapboxgl-utils'
 
 // Styles
 import * as s from '../style'
@@ -21,21 +22,23 @@ import { LeafletMapRenderer } from '../types'
 export const initialMapCenter: L.LatLngExpression = [36, 14]
 export const initialMapZoom = 1.9
 
-let maplibreWorkerUrl: string
-// maplibre-gl reads the worker URL every time it (re)creates its worker pool (e.g. when a new map is
-//   initialized after all previous ones were destroyed), so the Blob URL is created once and never revoked
-async function getMaplibreWorkerUrl (maplibre: typeof import('maplibre-gl')): Promise<string> {
-  if (!maplibreWorkerUrl) {
-    const { default: workerSource, version: workerVersion } = await import('virtual:maplibre-worker-source')
-    // The worker is bundled when Unovis is built, while the main-thread maplibre-gl is resolved in the consumer's
-    //   install. Their internal message protocol isn't guaranteed to be stable across versions, so make a skew visible
-    if (maplibre.getVersion() !== workerVersion) {
-      console.warn(`Unovis | LeafletMap: maplibre-gl ${maplibre.getVersion()} is loaded, but the bundled MapLibre worker was built from ${workerVersion}. ` +
-        'If tiles don\'t render, align the versions or provide a matching worker with `setWorkerUrl()` before the map is initialized')
-    }
-    maplibreWorkerUrl = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
+let isMissingMaplibreWorkerWarned = false
+
+// maplibre-gl locates its worker via `import.meta.url`, which bundlers can't reliably follow for a dependency
+//   (webpack ignores it; Vite emits `.mjs` files that stock servers won't run as a module worker), silently
+//   breaking tile parsing so only the style background renders. A worker URL the consumer has already set wins
+export async function setupMaplibreWorker (
+  maplibre: Pick<typeof import('maplibre-gl'), 'getWorkerUrl' | 'setWorkerUrl'>,
+  workerUrl: LeafletMapConfigInterface<GenericDataRecord>['maplibreWorkerUrl']
+): Promise<void> {
+  if (maplibre.getWorkerUrl()) return
+  if (workerUrl) {
+    maplibre.setWorkerUrl(isFunction(workerUrl) ? await workerUrl() : workerUrl)
+  } else if (!isMissingMaplibreWorkerWarned) {
+    isMissingMaplibreWorkerWarned = true
+    console.warn('Unovis | LeafletMap: No MapLibre worker URL is set. Pass `getMaplibreWorkerBlobUrl` from `@unovis/ts/maplibre-worker-blob` or ' +
+      '`getMaplibreWorkerFileUrl` from `@unovis/ts/maplibre-worker-file` as `maplibreWorkerUrl`, or call `setWorkerUrl()` before the map is initialized')
   }
-  return maplibreWorkerUrl
 }
 
 export function updateTopoJson<T extends GenericDataRecord> (maplibreMap: Map, config: LeafletMapConfigInterface<T>): void {
@@ -144,17 +147,7 @@ export async function setupMap<T extends GenericDataRecord> (mapContainer: HTMLE
     case LeafletMapRenderer.MapLibre:
       // eslint-disable-next-line no-case-declarations
       const maplibre = await import('maplibre-gl')
-      // maplibre-gl locates its worker via `import.meta.url`, which bundlers can't reliably follow for a
-      //   dependency (webpack ignores it; Vite emits `.mjs` files that stock servers won't run as a module
-      //   worker), silently breaking tile parsing so only the style background renders. Unless the consumer
-      //   has set a worker URL themselves, start the worker from our prebuilt self-contained bundle: from a Blob
-      //   URL by default, or, with `useMaplibreWorkerBlob: false`, from a same-origin file shipped next to this
-      //   module (for CSPs without `blob:` in `worker-src`). The `new URL()` has to stay a literal for bundlers to emit the file
-      if (!maplibre.getWorkerUrl()) {
-        maplibre.setWorkerUrl(config.useMaplibreWorkerBlob
-          ? await getMaplibreWorkerUrl(maplibre)
-          : new URL('./maplibre-gl-worker.js', import.meta.url).href)
-      }
+      await setupMaplibreWorker(maplibre, config.maplibreWorkerUrl)
       // eslint-disable-next-line no-case-declarations
       const { getMaplibreGLLayer } = await import('../renderer/mapboxgl-layer')
       layer = getMaplibreGLLayer(config, L, maplibre)

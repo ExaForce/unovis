@@ -39,7 +39,7 @@ export default defineConfig({
         // vite-plugin-dts skips entries whose type-check reports diagnostics without failing
         // the build, which would publish a dist untyped at the package root — fail loudly instead
         const emitted = [...emittedFiles.keys()].map(f => f.replace(/\\/g, '/'))
-        const missing = ['index.d.ts', 'maps.d.ts'].filter(entry => !emitted.some(f => f.endsWith(`/dist/${entry}`)))
+        const missing = ['index.d.ts', 'maps.d.ts', 'maplibre-worker-blob.d.ts', 'maplibre-worker-file.d.ts'].filter(entry => !emitted.some(f => f.endsWith(`/dist/${entry}`)))
         if (missing.length) throw new Error(`Declaration entries were not emitted: ${missing.join(', ')}. Check the type errors above.`)
       },
     }),
@@ -56,6 +56,8 @@ export default defineConfig({
       entry: {
         index: resolve(__dirname, 'src/index.ts'),
         maps: resolve(__dirname, 'src/maps.ts'),
+        'maplibre-worker-blob': resolve(__dirname, 'src/maplibre-worker-blob.ts'),
+        'maplibre-worker-file': resolve(__dirname, 'src/maplibre-worker-file.ts'),
       },
       formats: ['es'],
     },
